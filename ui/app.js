@@ -326,6 +326,10 @@ Test Files  1 failed | 7 passed (8)`;
       }
     }
 
+    if (window.BackchannelScene3D) {
+      window.BackchannelScene3D.pulseCore();
+    }
+
     try {
       const res = await fetch('/api/config', {
         method: 'POST',
@@ -436,40 +440,54 @@ Test Files  1 failed | 7 passed (8)`;
         </div>
       </section>
 
-      <section class="console-shell" aria-label="Live routing pipeline and 6-in-1 engine console">
-        <div class="pipeline-bar">
-          <div class="pipeline-flow" aria-label="Live traffic path">
-            <div class="pipe-node active" title="Claude Code prompt policy footprint">
-              <span class="beacon live"></span>
-              <span class="pipe-node-title">Claude</span>
-              <span class="pipe-node-sub" id="policyFootprintBadge">~${esc(state.data?.policy?.estimatedTokens || 259)} tok</span>
-            </div>
-            <span class="pipe-wire ${px.running ? 'live' : ''}" aria-hidden="true"></span>
-            <div class="pipe-node ${px.running ? 'active' : 'muted'}" title="Backchannel Headroom proxy on :${esc(px.port)} (${esc(cfg.compression || 'on')})">
-              <span class="beacon ${px.running ? 'live' : 'warn'}"></span>
-              <span class="pipe-node-title">:${esc(px.port)}</span>
-              <span class="pipe-node-sub">${fmtCompact(h.compressor.savedTokens)} cut</span>
-            </div>
-            <span class="pipe-wire wire-2 ${px.running && (routeMode !== 'omni' || omni.online) ? 'live' : ''}" aria-hidden="true"></span>
-            <div class="pipe-fork">
-              <div class="pipe-node ${routeMode !== 'omni' && px.running ? 'active' : 'muted'}" title="Primary upstream: ${esc(px.upstream || 'https://api.anthropic.com')}">
-                <span class="beacon ${routeMode !== 'omni' && px.running ? 'live' : ''}"></span>
-                <span class="pipe-node-title">Primary</span>
-                <span class="pipe-node-sub">${esc((px.upstream || 'anthropic').replace(/^https?:\/\/(127\.0\.0\.1|localhost)/, '').replace(/^https?:\/\//, ''))}</span>
-              </div>
-              <div class="pipe-node ${omni.online ? 'active' : 'muted'}" id="overviewOmniStatusPill" title="OmniRoute: ${esc(omni.url)} (${esc(omni.model || 'unconfigured')})">
-                <span class="beacon ${omni.online ? 'live' : 'warn'}"></span>
-                <span class="pipe-node-title">OmniRoute</span>
-                <span class="pipe-node-sub">${omni.online ? `${omni.latencyMs != null ? `${omni.latencyMs}ms · ` : ''}${esc((omni.model || ':20128').replace(/^[^/]+\//, ''))}` : 'offline'}</span>
-              </div>
-            </div>
+      <section class="console-shell" aria-label="3D AI Neural Core, live routing pipeline and 6-in-1 engine console">
+        <div class="ai-core-stage">
+          <div class="ai-core-box" id="aiCoreBox" title="Interactive 3D AI Neural Core — move cursor to orbit, click to send holographic pulse">
+            <canvas id="aiCoreCanvas" class="ai-core-canvas"></canvas>
+            <span class="ai-core-tag">Neural core · 3D</span>
+            <span class="ai-core-pulse-hint">${omni.online ? 'synced' : 'standby'}</span>
           </div>
 
-          <div class="pipeline-actions">
-            <button type="button" class="btn sm" id="overviewTestOmniBtn" title="Test live :4243/omni -> :20128 route (Shortcut: T)">Test route</button>
-            ${omni.online ? '' : '<button type="button" class="btn sm primary" id="overviewWakeOmniBtn">Start OmniRoute</button>'}
-            <a class="btn sm" href="${esc(omni.url)}" target="_blank" rel="noopener">OmniRoute ↗</a>
-            <button type="button" class="btn text-link" id="openModesBtn">All settings →</button>
+          <div class="ai-core-telemetry">
+            <div class="ai-core-head">
+              <div class="ai-core-title-wrap">
+                <span class="ai-core-title">Live AI Signal Pipeline</span>
+                <span class="ai-core-sub">6 engines · ${omni.online ? `OmniRoute ${omni.latencyMs ?? 0}ms` : 'OmniRoute offline'}</span>
+              </div>
+              <div class="pipeline-actions">
+                <button type="button" class="btn sm" id="overviewTestOmniBtn" title="Test live :4243/omni -> :20128 route (Shortcut: T)">Test route</button>
+                ${omni.online ? '' : '<button type="button" class="btn sm primary" id="overviewWakeOmniBtn">Start OmniRoute</button>'}
+                <a class="btn sm" href="${esc(omni.url)}" target="_blank" rel="noopener">OmniRoute ↗</a>
+                <button type="button" class="btn text-link" id="openModesBtn">All settings →</button>
+              </div>
+            </div>
+
+            <div class="pipeline-flow" aria-label="Live traffic path">
+              <div class="pipe-node active" title="Claude Code prompt policy footprint">
+                <span class="beacon live"></span>
+                <span class="pipe-node-title">Claude</span>
+                <span class="pipe-node-sub" id="policyFootprintBadge">~${esc(state.data?.policy?.estimatedTokens || 259)} tok</span>
+              </div>
+              <span class="pipe-wire ${px.running ? 'live' : ''}" aria-hidden="true"></span>
+              <div class="pipe-node ${px.running ? 'active' : 'muted'}" title="Backchannel Headroom proxy on :${esc(px.port)} (${esc(cfg.compression || 'on')})">
+                <span class="beacon ${px.running ? 'live' : 'warn'}"></span>
+                <span class="pipe-node-title">:${esc(px.port)}</span>
+                <span class="pipe-node-sub">${fmtCompact(h.compressor.savedTokens)} cut</span>
+              </div>
+              <span class="pipe-wire wire-2 ${px.running && (routeMode !== 'omni' || omni.online) ? 'live' : ''}" aria-hidden="true"></span>
+              <div class="pipe-fork">
+                <div class="pipe-node ${routeMode !== 'omni' && px.running ? 'active' : 'muted'}" title="Primary upstream: ${esc(px.upstream || 'https://api.anthropic.com')}">
+                  <span class="beacon ${routeMode !== 'omni' && px.running ? 'live' : ''}"></span>
+                  <span class="pipe-node-title">Primary</span>
+                  <span class="pipe-node-sub">${esc((px.upstream || 'anthropic').replace(/^https?:\/\/(127\.0\.0\.1|localhost)/, '').replace(/^https?:\/\//, ''))}</span>
+                </div>
+                <div class="pipe-node ${omni.online ? 'active' : 'muted'}" id="overviewOmniStatusPill" title="OmniRoute: ${esc(omni.url)} (${esc(omni.model || 'unconfigured')})">
+                  <span class="beacon ${omni.online ? 'live' : 'warn'}"></span>
+                  <span class="pipe-node-title">OmniRoute</span>
+                  <span class="pipe-node-sub">${omni.online ? `${omni.latencyMs != null ? `${omni.latencyMs}ms · ` : ''}${esc((omni.model || ':20128').replace(/^[^/]+\//, ''))}` : 'offline'}</span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -742,13 +760,15 @@ Test Files  1 failed | 7 passed (8)`;
     root.querySelector('#openMemBtn')?.addEventListener('click', () => setView('memory'));
     root.querySelector('#overviewTestOmniBtn')?.addEventListener('click', async (ev) => {
       const btn = ev.currentTarget;
-      const pipeBar = root.querySelector('.pipeline-bar');
+      const pipeStage = root.querySelector('.ai-core-stage');
       btn.disabled = true;
       btn.textContent = 'Testing…';
-      pipeBar?.classList.add('is-probing');
+      pipeStage?.classList.add('is-probing');
+      window.BackchannelScene3D?.pulseCore();
       try {
         const res = await fetch('/api/omniroute/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
         const json = await res.json();
+        window.BackchannelScene3D?.pulseCore();
         showToast(json.ok
           ? `OmniRoute OK (${json.latencyMs ?? 0}ms · ${json.modelCount || 0} models via :4243/omni)`
           : `OmniRoute offline at ${json.url}`);
@@ -757,7 +777,7 @@ Test Files  1 failed | 7 passed (8)`;
       } finally {
         btn.disabled = false;
         btn.textContent = 'Test route';
-        setTimeout(() => pipeBar?.classList.remove('is-probing'), 450);
+        setTimeout(() => pipeStage?.classList.remove('is-probing'), 550);
       }
     });
     root.querySelector('#overviewWakeOmniBtn')?.addEventListener('click', async (ev) => {
@@ -818,6 +838,11 @@ Test Files  1 failed | 7 passed (8)`;
       row.addEventListener('click', openMsg);
       row.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openMsg(); } });
     });
+
+    const coreCanvas = root.querySelector('#aiCoreCanvas');
+    if (coreCanvas && window.BackchannelScene3D) {
+      window.BackchannelScene3D.mountCore(coreCanvas);
+    }
 
     const topoHost = root.querySelector('#topologyHost');
     if (topoHost && window.BackchannelTopology) {
@@ -1987,20 +2012,52 @@ ANTHROPIC_BASE_URL=${esc(px.omniUrl || `${px.url}/omni`)} claude</pre>
     }
   });
 
-  // Interactive 60fps cursor-tracking spotlight across cards, KPIs, and console matrix cells
+  // Initialize 3D ambient neural field behind the dashboard
+  if (window.BackchannelScene3D) {
+    window.BackchannelScene3D.initAmbient(document.getElementById('ambient3dCanvas'));
+  }
+
+  // Interactive 60fps 3D tilt + holographic cursor-tracking spotlight
   let spotRaf = 0;
-  document.getElementById('viewRoot')?.addEventListener('pointermove', (ev) => {
+  let lastTiltedEl = null;
+  const resetTilt = (el) => {
+    if (!el) return;
+    el.style.setProperty('--rx', '0deg');
+    el.style.setProperty('--ry', '0deg');
+    el.style.setProperty('--tz', '0px');
+  };
+  const viewRootEl = document.getElementById('viewRoot');
+  viewRootEl?.addEventListener('pointermove', (ev) => {
     const target = ev.target.closest('.matrix-cell, .kpi, .panel');
+    if (lastTiltedEl && lastTiltedEl !== target) {
+      resetTilt(lastTiltedEl);
+      lastTiltedEl = null;
+    }
     if (!target || spotRaf) return;
+    lastTiltedEl = target;
     const clientX = ev.clientX;
     const clientY = ev.clientY;
     spotRaf = requestAnimationFrame(() => {
       spotRaf = 0;
       const rect = target.getBoundingClientRect();
-      target.style.setProperty('--mx', `${(clientX - rect.left).toFixed(1)}px`);
-      target.style.setProperty('--my', `${(clientY - rect.top).toFixed(1)}px`);
+      const px = clientX - rect.left;
+      const py = clientY - rect.top;
+      target.style.setProperty('--mx', `${px.toFixed(1)}px`);
+      target.style.setProperty('--my', `${py.toFixed(1)}px`);
+      if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+        const nx = (px / Math.max(1, rect.width) - 0.5) * 2;
+        const ny = (py / Math.max(1, rect.height) - 0.5) * 2;
+        const maxDeg = target.classList.contains('panel') ? 1.4 : 3.6;
+        target.style.setProperty('--rx', `${(-ny * maxDeg).toFixed(2)}deg`);
+        target.style.setProperty('--ry', `${(nx * maxDeg).toFixed(2)}deg`);
+        target.style.setProperty('--tz', target.classList.contains('panel') ? '4px' : '8px');
+      }
     });
   }, { passive: true });
+  viewRootEl?.addEventListener('pointerleave', () => {
+    resetTilt(lastTiltedEl);
+    lastTiltedEl = null;
+  });
 
   fetch(`/api/state?mode=${encodeURIComponent(state.mode)}`)
     .then((r) => r.json())
