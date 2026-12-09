@@ -1469,21 +1469,24 @@ th.n, td.n { text-align: right; font-family: var(--mono); }
   height: 100%;
   pointer-events: none;
   z-index: 0;
-  opacity: 0.92;
+  opacity: 1;
 }
 .app {
   position: relative;
   z-index: 1;
 }
 .sidebar {
-  background: rgba(6, 8, 7, 0.88);
+  background: rgba(6, 8, 7, 0.80);
   backdrop-filter: blur(10px);
 }
 .panel,
 .kpis,
 .console-shell {
-  background: rgba(12, 16, 14, 0.86);
-  backdrop-filter: blur(8px);
+  background: rgba(10, 15, 13, 0.68);
+  backdrop-filter: blur(5px);
+}
+.matrix-cell.is-featured {
+  background: rgba(13, 24, 19, 0.52);
 }
 .kpis,
 .grid,
@@ -1495,7 +1498,7 @@ th.n, td.n { text-align: right; font-family: var(--mono); }
 .ai-core-stage {
   display: grid;
   grid-template-columns: 216px minmax(0, 1fr);
-  background: #080d0b;
+  background: rgba(7, 12, 10, 0.70);
   border-bottom: 1px solid var(--border);
   position: relative;
   overflow: hidden;
@@ -1521,7 +1524,7 @@ th.n, td.n { text-align: right; font-family: var(--mono); }
   justify-content: center;
   overflow: hidden;
   cursor: pointer;
-  background: #070b09;
+  background: rgba(6, 10, 9, 0.62);
 }
 .ai-core-box::before {
   content: "";

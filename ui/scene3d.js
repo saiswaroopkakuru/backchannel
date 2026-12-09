@@ -11,14 +11,18 @@ window.BackchannelScene3D = (() => {
 
   const EMERALD = [63, 192, 122];
   const CYAN = [56, 217, 192];
+  const ARC_CYAN = [88, 236, 255];
   const MINT = [167, 243, 208];
+  const AMBER = [229, 169, 59];
+
+  let ambientPulseFn = null;
 
   function rgba(rgb, a) {
     return `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
   }
 
   /* =========================================================================
-     1. AMBIENT 3D NEURAL DEPTH FIELD (background canvas)
+     1. IRON MAN / J.A.R.V.I.S. 3D SPINNING NEUTRON GLOBE HOLOGRAM (background)
      ========================================================================= */
   function initAmbient(canvas) {
     if (!canvas) return { destroy() {} };
@@ -32,19 +36,51 @@ window.BackchannelScene3D = (() => {
     let running = true;
 
     const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
+    let globeYaw = 0.35;
+    let globeVel = 0.0042;
+    let shockwave = 0;
 
-    // 3D floating neural nodes in normalized space
-    const NODE_COUNT = 54;
-    const nodes = Array.from({ length: NODE_COUNT }, (_, i) => ({
-      x: (Math.random() - 0.5) * 2.2,
-      y: (Math.random() - 0.5) * 1.6,
-      z: (Math.random() - 0.5) * 1.8,
-      vx: (Math.random() - 0.5) * 0.0007,
-      vy: (Math.random() - 0.5) * 0.0005,
-      vz: (Math.random() - 0.5) * 0.0007,
-      phase: (i * 0.63) % (Math.PI * 2),
-      cyan: i % 3 === 0
+    // Dense 3D Neutron-Proton Nucleus cluster at the heart of the globe (26 nucleons)
+    const nucleons = [];
+    const golden = Math.PI * (3 - Math.sqrt(5));
+    const NUC_COUNT = 26;
+    for (let i = 0; i < NUC_COUNT; i++) {
+      const layer = i < 8 ? 0.095 : 0.175;
+      const y = 1 - (i / (NUC_COUNT - 1)) * 2;
+      const r = Math.sqrt(Math.max(0, 1 - y * y));
+      const th = golden * i;
+      nucleons.push({
+        x: Math.cos(th) * r * layer,
+        y: y * layer,
+        z: Math.sin(th) * r * layer,
+        isNeutron: i % 2 === 0,
+        phase: i * 0.71,
+        radius: i < 8 ? 0.058 : 0.052
+      });
+    }
+
+    // 4 Iron Man / Rutherford-Bohr 3D Neutron Orbital Shells + HUD Gyro Rings
+    const shells = [
+      { rx: 1.06, ry: 1.06, tiltX: 0.48, tiltY: 0.25, tiltZ: 0.18, speed: 0.95, color: ARC_CYAN, particles: 3, dashed: false },
+      { rx: 1.18, ry: 1.18, tiltX: -0.64, tiltY: 0.55, tiltZ: -0.32, speed: -0.78, color: EMERALD, particles: 3, dashed: false },
+      { rx: 1.30, ry: 1.30, tiltX: 1.12, tiltY: -0.35, tiltZ: 0.44, speed: 0.62, color: CYAN, particles: 2, dashed: true },
+      { rx: 1.42, ry: 1.42, tiltX: -0.18, tiltY: -0.78, tiltZ: 0.68, speed: -0.50, color: ARC_CYAN, particles: 2, dashed: true }
+    ];
+
+    // Sparse ambient holographic dust motes orbiting far outside the globe
+    const dust = Array.from({ length: 42 }, (_, i) => ({
+      a: (i / 42) * Math.PI * 2,
+      r: 1.45 + (i % 7) * 0.16,
+      y: ((i * 0.37) % 2 - 1) * 1.15,
+      sp: (i % 2 === 0 ? 1 : -1) * (0.08 + (i % 5) * 0.03),
+      cyan: i % 2 === 0
     }));
+
+    function triggerShockwave() {
+      shockwave = 0.01;
+      globeVel = 0.024;
+    }
+    ambientPulseFn = triggerShockwave;
 
     function resize() {
       dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -64,133 +100,305 @@ window.BackchannelScene3D = (() => {
     window.addEventListener('pointermove', onMove, { passive: true });
     resize();
 
-    function project(x, y, z, yaw, pitch, fov, cx, cy) {
-      const cosY = Math.cos(yaw);
-      const sinY = Math.sin(yaw);
-      const x1 = x * cosY - z * sinY;
-      const z1 = x * sinY + z * cosY;
+    function rotateVec(x, y, z, rx, ry, rz) {
+      // Rotate Z
+      let x1 = x;
+      let y1 = y;
+      if (rz) {
+        const cz = Math.cos(rz);
+        const sz = Math.sin(rz);
+        x1 = x * cz - y * sz;
+        y1 = x * sz + y * cz;
+      }
+      // Rotate Y
+      const cy = Math.cos(ry);
+      const sy = Math.sin(ry);
+      const x2 = x1 * cy - z * sy;
+      const z2 = x1 * sy + z * cy;
+      // Rotate X
+      const cx = Math.cos(rx);
+      const sx = Math.sin(rx);
+      const y3 = y1 * cx - z2 * sx;
+      const z3 = y1 * sx + z2 * cx;
+      return { x: x2, y: y3, z: z3 };
+    }
 
-      const cosP = Math.cos(pitch);
-      const sinP = Math.sin(pitch);
-      const y2 = y * cosP - z1 * sinP;
-      const z2 = y * sinP + z1 * cosP;
-
-      const depth = z2 + 2.8;
-      if (depth <= 0.25) return null;
-      const scale = fov / depth;
-      return { x: cx + x1 * scale, y: cy + y2 * scale, scale, depth };
+    function projectPt(v, cx, cy, globeR, camDist) {
+      const denom = camDist - v.z;
+      if (denom <= 0.3) return null;
+      const s = camDist / denom;
+      return { x: cx + v.x * globeR * s, y: cy + v.y * globeR * s, s, z: v.z };
     }
 
     function drawFrame(now) {
       if (!running) return;
-      rafId = requestAnimationFrame(drawFrame);
+      if (!reducedMotion()) {
+        rafId = requestAnimationFrame(drawFrame);
+      }
       if (document.hidden) return;
 
       const t = now * 0.001;
-      pointer.x += (pointer.tx - pointer.x) * 0.04;
-      pointer.y += (pointer.ty - pointer.y) * 0.04;
+      pointer.x += (pointer.tx - pointer.x) * 0.045;
+      pointer.y += (pointer.ty - pointer.y) * 0.045;
+
+      // Iron Man smooth holographic spin + pointer spin impulse
+      const targetVel = 0.0046 + pointer.x * 0.0065;
+      globeVel += (targetVel - globeVel) * 0.05;
+      globeYaw += globeVel;
+      const globePitch = 0.24 + pointer.y * 0.28;
+
+      if (shockwave > 0) {
+        shockwave += 0.018;
+        if (shockwave >= 1) shockwave = 0;
+      }
 
       ctx.clearRect(0, 0, width, height);
 
-      const cx = width * 0.56;
-      const cy = height * 0.48;
-      const fov = Math.min(width, height) * 0.72;
-      const yaw = t * 0.065 + pointer.x * 0.22;
-      const pitch = -0.18 + pointer.y * 0.14;
+      // Center behind main content canvas (offset right of the 240px sidebar on desktop)
+      const cx = width > 860 ? 240 + (width - 240) * 0.52 : width * 0.5;
+      const cy = height * 0.50;
+      const globeR = Math.min(width > 860 ? width - 240 : width, height) * 0.34;
+      const camDist = 3.8;
 
-      // Subtle 3D perspective floor grid receding into depth
-      const gridY = 0.88;
-      const gridHalf = 1.65;
-      const gridLines = 9;
+      // 1. Deep Arc-Reactor holographic backlight bloom
+      const bloom = ctx.createRadialGradient(cx, cy, globeR * 0.08, cx, cy, globeR * 1.65);
+      bloom.addColorStop(0, rgba(ARC_CYAN, 0.20));
+      bloom.addColorStop(0.32, rgba(EMERALD, 0.11));
+      bloom.addColorStop(0.68, rgba(CYAN, 0.035));
+      bloom.addColorStop(1, 'rgba(6,8,7,0)');
+      ctx.fillStyle = bloom;
+      ctx.beginPath();
+      ctx.arc(cx, cy, globeR * 1.65, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 2. Outer Iron Man J.A.R.V.I.S. flat HUD calibration ring with degree ticks
+      const hudR = globeR * 1.48;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(t * 0.06 + pointer.x * 0.12);
+      ctx.strokeStyle = rgba(ARC_CYAN, 0.12);
       ctx.lineWidth = 1;
-      for (let i = -gridLines; i <= gridLines; i++) {
-        const u = (i / gridLines) * gridHalf;
-        const pA = project(u, gridY, -gridHalf, yaw * 0.35, pitch * 0.4 - 0.22, fov, cx, cy + height * 0.16);
-        const pB = project(u, gridY, gridHalf, yaw * 0.35, pitch * 0.4 - 0.22, fov, cx, cy + height * 0.16);
-        if (pA && pB) {
-          const edgeFade = 1 - Math.abs(i) / (gridLines + 1);
-          ctx.strokeStyle = rgba(EMERALD, 0.042 * edgeFade);
+      ctx.beginPath();
+      ctx.arc(0, 0, hudR, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let deg = 0; deg < 72; deg++) {
+        const ang = (deg / 72) * Math.PI * 2;
+        const isMajor = deg % 6 === 0;
+        const r0 = hudR - (isMajor ? 9 : 4);
+        const r1 = hudR + (isMajor ? 5 : 2);
+        ctx.strokeStyle = rgba(isMajor ? ARC_CYAN : EMERALD, isMajor ? 0.28 : 0.11);
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ang) * r0, Math.sin(ang) * r0);
+        ctx.lineTo(Math.cos(ang) * r1, Math.sin(ang) * r1);
+        ctx.stroke();
+      }
+      // Segmented rotating J.A.R.V.I.S. outer arc brackets
+      ctx.rotate(-t * 0.14);
+      ctx.strokeStyle = rgba(ARC_CYAN, 0.28);
+      ctx.lineWidth = 2;
+      for (let b = 0; b < 4; b++) {
+        const startA = b * (Math.PI * 0.5) + 0.18;
+        ctx.beginPath();
+        ctx.arc(0, 0, hudR + 11, startA, startA + 0.42);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 3. Spinning 3D Holographic Latitude & Longitude Globe (Iron Man wireframe sphere)
+      const R_GLOBE = 0.92;
+      const latSteps = [-60, -35, -12, 12, 35, 60];
+      const lonCount = 12;
+      const segs = 56;
+
+      // Latitude rings
+      for (let li = 0; li < latSteps.length; li++) {
+        const lat = (latSteps[li] * Math.PI) / 180;
+        const rLat = Math.cos(lat) * R_GLOBE;
+        const yLat = Math.sin(lat) * R_GLOBE;
+        const isEquatorBand = Math.abs(latSteps[li]) === 12;
+
+        for (let s = 0; s < segs; s++) {
+          const a0 = (s / segs) * Math.PI * 2;
+          const a1 = ((s + 1) / segs) * Math.PI * 2;
+          const v0 = rotateVec(Math.cos(a0) * rLat, yLat, Math.sin(a0) * rLat, globePitch, globeYaw, 0.14);
+          const v1 = rotateVec(Math.cos(a1) * rLat, yLat, Math.sin(a1) * rLat, globePitch, globeYaw, 0.14);
+          const p0 = projectPt(v0, cx, cy, globeR, camDist);
+          const p1 = projectPt(v1, cx, cy, globeR, camDist);
+          if (!p0 || !p1) continue;
+          const zMid = (v0.z + v1.z) * 0.5;
+          const front = Math.max(0, Math.min(1, (zMid + 1) * 0.5));
+          ctx.strokeStyle = rgba(isEquatorBand ? ARC_CYAN : EMERALD, 0.045 + front * (isEquatorBand ? 0.24 : 0.16));
+          ctx.lineWidth = isEquatorBand ? 1.15 : 0.85;
           ctx.beginPath();
-          ctx.moveTo(pA.x, pA.y);
-          ctx.lineTo(pB.x, pB.y);
-          ctx.stroke();
-        }
-        const qA = project(-gridHalf, gridY, u, yaw * 0.35, pitch * 0.4 - 0.22, fov, cx, cy + height * 0.16);
-        const qB = project(gridHalf, gridY, u, yaw * 0.35, pitch * 0.4 - 0.22, fov, cx, cy + height * 0.16);
-        if (qA && qB) {
-          const zFade = 1 - Math.abs(i) / (gridLines + 1);
-          ctx.strokeStyle = rgba(CYAN, 0.032 * zFade);
-          ctx.beginPath();
-          ctx.moveTo(qA.x, qA.y);
-          ctx.lineTo(qB.x, qB.y);
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
           ctx.stroke();
         }
       }
 
-      // Advance & project 3D neural constellation nodes
-      const projected = [];
-      for (let i = 0; i < nodes.length; i++) {
-        const n = nodes[i];
-        n.x += n.vx;
-        n.y += n.vy;
-        n.z += n.vz;
-        if (n.x > 1.2 || n.x < -1.2) n.vx *= -1;
-        if (n.y > 0.9 || n.y < -0.9) n.vy *= -1;
-        if (n.z > 1.0 || n.z < -1.0) n.vz *= -1;
-
-        const p = project(n.x, n.y, n.z, yaw, pitch, fov, cx, cy);
-        if (p) projected.push({ p, n });
+      // Longitude meridians
+      for (let mi = 0; mi < lonCount; mi++) {
+        const lon = (mi / lonCount) * Math.PI * 2;
+        const cosL = Math.cos(lon);
+        const sinL = Math.sin(lon);
+        const isPrime = mi % 3 === 0;
+        for (let s = 0; s < segs; s++) {
+          const a0 = (s / segs) * Math.PI - Math.PI * 0.5;
+          const a1 = ((s + 1) / segs) * Math.PI - Math.PI * 0.5;
+          const v0 = rotateVec(Math.cos(a0) * cosL * R_GLOBE, Math.sin(a0) * R_GLOBE, Math.cos(a0) * sinL * R_GLOBE, globePitch, globeYaw, 0.14);
+          const v1 = rotateVec(Math.cos(a1) * cosL * R_GLOBE, Math.sin(a1) * R_GLOBE, Math.cos(a1) * sinL * R_GLOBE, globePitch, globeYaw, 0.14);
+          const p0 = projectPt(v0, cx, cy, globeR, camDist);
+          const p1 = projectPt(v1, cx, cy, globeR, camDist);
+          if (!p0 || !p1) continue;
+          const zMid = (v0.z + v1.z) * 0.5;
+          const front = Math.max(0, Math.min(1, (zMid + 1) * 0.5));
+          ctx.strokeStyle = rgba(isPrime ? ARC_CYAN : CYAN, 0.04 + front * (isPrime ? 0.22 : 0.12));
+          ctx.lineWidth = isPrime ? 1.05 : 0.75;
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.stroke();
+        }
       }
 
-      // Draw nearby 3D synaptic links
-      for (let i = 0; i < projected.length; i++) {
-        const a = projected[i];
-        for (let j = i + 1; j < projected.length; j++) {
-          const b = projected[j];
-          const dx = a.n.x - b.n.x;
-          const dy = a.n.y - b.n.y;
-          const dz = a.n.z - b.n.z;
-          const d2 = dx * dx + dy * dy + dz * dz;
-          if (d2 < 0.34) {
-            const alpha = (1 - d2 / 0.34) * 0.11;
-            ctx.strokeStyle = rgba(a.n.cyan ? CYAN : EMERALD, alpha);
-            ctx.lineWidth = 0.85;
-            ctx.beginPath();
-            ctx.moveTo(a.p.x, a.p.y);
-            ctx.lineTo(b.p.x, b.p.y);
-            ctx.stroke();
+      // Glowing holographic nodes at meridian-equator intersections
+      for (let mi = 0; mi < lonCount; mi++) {
+        const lon = (mi / lonCount) * Math.PI * 2;
+        const v = rotateVec(Math.cos(lon) * R_GLOBE, 0, Math.sin(lon) * R_GLOBE, globePitch, globeYaw, 0.14);
+        const p = projectPt(v, cx, cy, globeR, camDist);
+        if (!p || v.z < -0.2) continue;
+        const front = (v.z + 0.2) / 1.2;
+        ctx.fillStyle = rgba(ARC_CYAN, 0.35 * front);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 4.2 * p.s, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = rgba(MINT, 0.85 * front);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 1.6 * p.s, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 4. Dense 3D Spinning Neutron-Proton Nucleus Core right inside the globe
+      const nucItems = [];
+      for (let i = 0; i < nucleons.length; i++) {
+        const n = nucleons[i];
+        const vib = 1 + 0.055 * Math.sin(t * 3.4 + n.phase);
+        const v = rotateVec(n.x * vib, n.y * vib, n.z * vib, globePitch * 1.1 + t * 0.35, -globeYaw * 1.4, t * 0.22);
+        const p = projectPt(v, cx, cy, globeR, camDist);
+        if (p) nucItems.push({ p, n, z: v.z });
+      }
+      nucItems.sort((a, b) => a.z - b.z);
+
+      for (let i = 0; i < nucItems.length; i++) {
+        const { p, n, z } = nucItems[i];
+        const rPx = Math.max(3, n.radius * globeR * p.s);
+        const depthNorm = Math.max(0, Math.min(1, (z + 0.25) / 0.5));
+        const baseCol = n.isNeutron ? ARC_CYAN : EMERALD;
+
+        // 3D shaded sphere gradient (gives each neutron/proton crisp 3D volume)
+        const grad = ctx.createRadialGradient(
+          p.x - rPx * 0.32,
+          p.y - rPx * 0.32,
+          rPx * 0.08,
+          p.x,
+          p.y,
+          rPx
+        );
+        grad.addColorStop(0, rgba(MINT, 0.72 + depthNorm * 0.24));
+        grad.addColorStop(0.55, rgba(baseCol, 0.45 + depthNorm * 0.35));
+        grad.addColorStop(1, rgba(baseCol, 0.08));
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, rPx, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 5. 4 Sweeping 3D Neutron / Atomic Orbital Rings with fast glowing particles & trails
+      for (let si = 0; si < shells.length; si++) {
+        const sh = shells[si];
+        const orbitSegs = 80;
+        ctx.save();
+        if (sh.dashed) ctx.setLineDash([5, 6]);
+        ctx.beginPath();
+        for (let s = 0; s <= orbitSegs; s++) {
+          const ang = (s / orbitSegs) * Math.PI * 2;
+          const ox = Math.cos(ang) * sh.rx;
+          const oz = Math.sin(ang) * sh.ry;
+          const v = rotateVec(ox, 0, oz, sh.tiltX + globePitch * 0.55, sh.tiltY + globeYaw * 0.45, sh.tiltZ);
+          const p = projectPt(v, cx, cy, globeR, camDist);
+          if (!p) continue;
+          if (s === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        }
+        ctx.strokeStyle = rgba(sh.color, sh.dashed ? 0.16 : 0.26);
+        ctx.lineWidth = sh.dashed ? 1 : 1.35;
+        ctx.stroke();
+        ctx.restore();
+
+        // Orbiting glowing electrons/neutrons with comet trail
+        for (let k = 0; k < sh.particles; k++) {
+          const baseAng = t * sh.speed + (k * Math.PI * 2) / sh.particles + si * 1.4;
+          for (let tr = 6; tr >= 0; tr--) {
+            const ang = baseAng - tr * 0.065 * Math.sign(sh.speed);
+            const v = rotateVec(Math.cos(ang) * sh.rx, 0, Math.sin(ang) * sh.ry, sh.tiltX + globePitch * 0.55, sh.tiltY + globeYaw * 0.45, sh.tiltZ);
+            const p = projectPt(v, cx, cy, globeR, camDist);
+            if (!p) continue;
+            const fade = (1 - tr / 7) * (0.35 + Math.max(0, (v.z + 1.5) / 3) * 0.65);
+            if (tr === 0) {
+              ctx.fillStyle = rgba(sh.color, fade * 0.34);
+              ctx.beginPath();
+              ctx.arc(p.x, p.y, 9.5 * p.s, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = rgba(MINT, fade);
+              ctx.beginPath();
+              ctx.arc(p.x, p.y, 3.1 * p.s, 0, Math.PI * 2);
+              ctx.fill();
+            } else {
+              ctx.fillStyle = rgba(sh.color, fade * 0.45);
+              ctx.beginPath();
+              ctx.arc(p.x, p.y, (2.4 - tr * 0.25) * p.s, 0, Math.PI * 2);
+              ctx.fill();
+            }
           }
         }
       }
 
-      // Draw glowing 3D nodes
-      for (let i = 0; i < projected.length; i++) {
-        const { p, n } = projected[i];
-        const pulse = 0.65 + 0.35 * Math.sin(t * 2.1 + n.phase);
-        const r = Math.max(0.8, Math.min(2.6, (p.scale / 220) * 1.45));
-        const col = n.cyan ? CYAN : EMERALD;
-        ctx.fillStyle = rgba(col, 0.24 * pulse);
+      // 6. Far ambient holographic dust particles
+      for (let i = 0; i < dust.length; i++) {
+        const d = dust[i];
+        const ang = d.a + t * d.sp;
+        const v = rotateVec(Math.cos(ang) * d.r, d.y, Math.sin(ang) * d.r, globePitch * 0.4, globeYaw * 0.2, 0);
+        const p = projectPt(v, cx, cy, globeR, camDist);
+        if (!p) continue;
+        const alpha = 0.16 + 0.14 * Math.sin(t * 2 + i);
+        ctx.fillStyle = rgba(d.cyan ? ARC_CYAN : EMERALD, alpha);
         ctx.beginPath();
-        ctx.arc(p.x, p.y, r * 2.4, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, 1.4 * p.s, 0, Math.PI * 2);
         ctx.fill();
+      }
 
-        ctx.fillStyle = rgba(MINT, 0.42 * pulse);
+      // 7. Expanding Iron Man Arc-Reactor shockwave pulse across the whole background globe
+      if (shockwave > 0) {
+        const rWave = globeR * (0.25 + shockwave * 1.75);
+        const alpha = (1 - shockwave) * 0.58;
+        ctx.strokeStyle = rgba(ARC_CYAN, alpha);
+        ctx.lineWidth = 2.6 * (1 - shockwave * 0.65);
         ctx.beginPath();
-        ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.arc(cx, cy, rWave, 0, Math.PI * 2);
+        ctx.stroke();
       }
     }
 
-    if (!reducedMotion()) {
-      rafId = requestAnimationFrame(drawFrame);
-    }
+    drawFrame(performance.now());
 
     return {
+      pulse: triggerShockwave,
       destroy() {
         running = false;
         if (rafId) cancelAnimationFrame(rafId);
         window.removeEventListener('resize', resize);
         window.removeEventListener('pointermove', onMove);
+        if (ambientPulseFn === triggerShockwave) ambientPulseFn = null;
       }
     };
   }
@@ -500,6 +708,7 @@ window.BackchannelScene3D = (() => {
     mountCore,
     pulseCore() {
       if (activeCore) activeCore.pulse();
+      if (ambientPulseFn) ambientPulseFn();
     }
   };
 })();
