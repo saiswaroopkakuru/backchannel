@@ -708,6 +708,23 @@ def _run_dashboard(flags: dict[str, Any]) -> None:
         dash.stop()
 
 
+def _run_jellykit(positionals: list[str], flags: dict[str, Any]) -> None:
+    cfg = load_config()
+    base = str(cfg.get("jellykitUrl") or "https://jellykit.dev").rstrip("/")
+    raw = positionals[0].strip() if positionals else "/developer"
+    if raw.startswith("http://") or raw.startswith("https://"):
+        url = raw
+    elif raw.startswith("/"):
+        url = f"{base}{raw}"
+    elif raw in ("tools", "developer", "data", "pdf", "images", "security", "design", "text", "files", "media"):
+        url = f"{base}/{raw}"
+    else:
+        url = f"{base}/tools/{raw}"
+    print(f"JellyKit: {url}")
+    if not flags.get("no-open") and os.environ.get("CI") != "true":
+        webbrowser.open(url)
+
+
 def main(argv: list[str] | None = None) -> None:
     cmd, positionals, flags = _parse_args(sys.argv[1:] if argv is None else argv)
     if cmd in ("all", "go"):
@@ -746,6 +763,8 @@ def main(argv: list[str] | None = None) -> None:
         _run_mem(positionals, flags)
     elif cmd == "card":
         _run_card(flags)
+    elif cmd in ("jellykit", "jk", "tools"):
+        _run_jellykit(positionals, flags)
     elif cmd == "doctor":
         _run_doctor()
     else:

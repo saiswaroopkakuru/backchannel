@@ -22,6 +22,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "proxyUpstream": "https://api.anthropic.com",
     "omniRouteUrl": "http://127.0.0.1:20128",
     "proxyRoute": "auto",  # auto | primary | omni
+    "jellykitUrl": "https://jellykit.dev",
 }
 
 VALID_ENUMS: dict[str, tuple[str, ...]] = {
@@ -83,10 +84,10 @@ def sanitize_config(raw: dict[str, Any] | None = None) -> dict[str, Any]:
         except (TypeError, ValueError):
             pass
 
-    for key in ("proxyUpstream", "omniRouteUrl"):
+    for key in ("proxyUpstream", "omniRouteUrl", "jellykitUrl"):
         val = raw.get(key)
         if isinstance(val, str) and _HTTP_URL_RE.match(val.strip()):
-            out[key] = val.strip()
+            out[key] = val.strip().rstrip("/")
 
     return out
 

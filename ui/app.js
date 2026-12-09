@@ -25,11 +25,38 @@ FAIL test/auth/refresh.test.ts:L88
     at node_modules/vitest/dist/runner.js:184:12
 Test Files  1 failed | 7 passed (8)`;
 
-  const VALID_VIEWS = ['overview', 'transcript', 'audit', 'headroom', 'graphify', 'memory', 'modes', 'card'];
+  const VALID_VIEWS = ['overview', 'transcript', 'audit', 'headroom', 'graphify', 'memory', 'modes', 'card', 'jellykit'];
+  const JELLYKIT_CATS = [
+    { label: 'Developer', path: '/developer' },
+    { label: 'All 500+', path: '/tools' },
+    { label: 'Data', path: '/data' },
+    { label: 'PDF', path: '/pdf' },
+    { label: 'Images', path: '/images' },
+    { label: 'Security', path: '/security' },
+    { label: 'Design', path: '/design' },
+    { label: 'Text', path: '/text' },
+    { label: 'Files', path: '/files' }
+  ];
+  const JELLYKIT_TOOLS = [
+    { label: 'JSON Studio', path: '/tools/json-studio' },
+    { label: 'Diff Checker', path: '/tools/diff-checker' },
+    { label: 'JWT Decoder', path: '/tools/jwt-decoder' },
+    { label: 'HTTP Client', path: '/tools/http-client' },
+    { label: 'cURL Converter', path: '/tools/curl-converter' },
+    { label: 'Base64', path: '/tools/base64' },
+    { label: 'Hash Generator', path: '/tools/hash-generator' },
+    { label: 'Markdown', path: '/tools/markdown-editor' },
+    { label: 'CSV Studio', path: '/tools/csv-studio' },
+    { label: 'PDF Merge', path: '/tools/pdf-merge' },
+    { label: 'Image Compress', path: '/tools/image-compress' },
+    { label: 'Code to Image', path: '/tools/code-to-image' }
+  ];
   const initialHash = (window.location.hash || '#overview').replace('#', '');
 
   const state = {
     view: VALID_VIEWS.includes(initialHash) ? initialHash : (initialHash === 'setup' ? 'modes' : 'overview'),
+    jellykitPath: '/developer',
+    jellykitTall: false,
     mode: 'auto',
     data: null,
     selectedSessionId: null,
@@ -458,6 +485,7 @@ Test Files  1 failed | 7 passed (8)`;
                 <button type="button" class="btn sm" id="overviewTestOmniBtn" title="Test live :4243/omni -> :20128 route (Shortcut: T)">Test route</button>
                 ${omni.online ? '' : '<button type="button" class="btn sm primary" id="overviewWakeOmniBtn">Start OmniRoute</button>'}
                 <a class="btn sm" href="${esc(omni.url)}" target="_blank" rel="noopener">OmniRoute ↗</a>
+                <button type="button" class="btn sm" id="openJellykitBtn" title="Open embedded JellyKit 500+ browser-local tools (Shortcut: 9)">JellyKit</button>
                 <button type="button" class="btn text-link" id="openModesBtn">All settings →</button>
               </div>
             </div>
@@ -755,6 +783,7 @@ Test Files  1 failed | 7 passed (8)`;
 
     root.querySelector('#simToggleBtn')?.addEventListener('click', toggleSimulation);
     root.querySelector('#openModesBtn')?.addEventListener('click', () => setView('modes'));
+    root.querySelector('#openJellykitBtn')?.addEventListener('click', () => setView('jellykit'));
     root.querySelector('#openHeadroomBtn')?.addEventListener('click', () => setView('headroom'));
     root.querySelector('#openGraphBtn')?.addEventListener('click', () => setView('graphify'));
     root.querySelector('#openMemBtn')?.addEventListener('click', () => setView('memory'));
@@ -1878,6 +1907,129 @@ ANTHROPIC_BASE_URL=${esc(px.omniUrl || `${px.url}/omni`)} claude</pre>
     }
   }
 
+  /* =========================================================================
+     VIEW 9: JELLYKIT (500+ Browser-Local Developer & Utility Tools)
+     ========================================================================= */
+  function renderJellyKit(root, forceRebuild = false) {
+    // Preserve active iframe across silent SSE refreshes so user work inside JellyKit is never reset
+    if (!forceRebuild && root.querySelector('#jellykitFrame')) {
+      return;
+    }
+    const baseUrl = (state.data?.jellykit?.url || state.data?.config?.jellykitUrl || 'https://jellykit.dev').replace(/\/+$/, '');
+    const activePath = state.jellykitPath || '/developer';
+    const fullUrl = `${baseUrl}${activePath.startsWith('/') ? activePath : `/${activePath}`}`;
+
+    root.innerHTML = `
+      <div class="title-row">
+        <div class="title-meta">
+          <h1>JellyKit Tools</h1>
+          <p class="title-finding">500+ browser-local developer, data, JSON, JWT, diff, PDF, and image tools attached directly inside backchannel (zero uploads).</p>
+        </div>
+        <div class="title-actions">
+          <button type="button" class="btn sm" id="jellyToggleTallBtn">${state.jellykitTall ? 'Standard height' : 'Expand workspace'}</button>
+          <button type="button" class="btn sm" id="jellyReloadBtn">Reload</button>
+          <a class="btn sm primary" id="jellyExternalLink" href="${esc(fullUrl)}" target="_blank" rel="noopener">Open in new tab ↗</a>
+        </div>
+      </div>
+
+      <section class="console-shell" aria-label="JellyKit embedded tools workspace">
+        <div class="jelly-bar">
+          <div class="jelly-row">
+            <div class="jelly-cats" role="group" aria-label="JellyKit categories">
+              ${JELLYKIT_CATS.map((c) => `
+                <button type="button" class="jelly-pill ${activePath === c.path ? 'active' : ''}" data-jelly-path="${esc(c.path)}">${esc(c.label)}</button>
+              `).join('')}
+            </div>
+            <form class="jelly-path-form" id="jellyPathForm">
+              <input type="text" class="jelly-path-input" id="jellyPathInput" placeholder="tool slug (e.g. json-formatter)" aria-label="Jump to JellyKit tool path" />
+              <button type="submit" class="btn sm">Go</button>
+            </form>
+          </div>
+
+          <div class="jelly-pills" role="group" aria-label="Pinned developer tools">
+            ${JELLYKIT_TOOLS.map((t) => `
+              <button type="button" class="jelly-pill ${activePath === t.path ? 'active' : ''}" data-jelly-path="${esc(t.path)}">${esc(t.label)}</button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="jelly-frame-bar">
+          <span class="jelly-url" id="jellyCurrentUrl">${esc(fullUrl)}</span>
+          <div style="display:flex;gap:8px;align-items:center">
+            <span class="panel-meta">CLI: <code class="mono">backchannel jellykit ${esc(activePath.replace(/^\/tools\//, '').replace(/^\//, '') || 'developer')}</code></span>
+            <button type="button" class="btn sm" id="jellyCopyUrlBtn">Copy URL</button>
+          </div>
+        </div>
+
+        <div class="jelly-frame-wrap">
+          <iframe
+            id="jellykitFrame"
+            class="jelly-frame ${state.jellykitTall ? 'tall' : ''}"
+            src="${esc(fullUrl)}"
+            title="JellyKit browser-local tools workspace"
+            loading="eager"
+            referrerpolicy="no-referrer"
+            allow="clipboard-read; clipboard-write"
+          ></iframe>
+        </div>
+      </section>
+    `;
+
+    const navigateJelly = (rawPath) => {
+      let clean = String(rawPath || '').trim();
+      if (!clean) return;
+      if (clean.startsWith('http://') || clean.startsWith('https://')) {
+        try { clean = new URL(clean).pathname || '/developer'; } catch {}
+      } else if (!clean.startsWith('/')) {
+        const cats = new Set(['tools', 'developer', 'data', 'pdf', 'images', 'security', 'design', 'text', 'files', 'media']);
+        clean = cats.has(clean) ? `/${clean}` : `/tools/${clean}`;
+      }
+      state.jellykitPath = clean;
+      const nextUrl = `${baseUrl}${clean}`;
+      const frame = root.querySelector('#jellykitFrame');
+      const urlEl = root.querySelector('#jellyCurrentUrl');
+      const extEl = root.querySelector('#jellyExternalLink');
+      if (frame) frame.src = nextUrl;
+      if (urlEl) urlEl.textContent = nextUrl;
+      if (extEl) extEl.href = nextUrl;
+      root.querySelectorAll('[data-jelly-path]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.jellyPath === clean);
+      });
+      window.BackchannelScene3D?.pulseCore();
+      showToast(`JellyKit → ${clean}`);
+    };
+
+    root.querySelectorAll('[data-jelly-path]').forEach((btn) => {
+      btn.addEventListener('click', () => navigateJelly(btn.dataset.jellyPath));
+    });
+    root.querySelector('#jellyPathForm')?.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const inp = root.querySelector('#jellyPathInput');
+      if (inp && inp.value.trim()) {
+        navigateJelly(inp.value.trim());
+        inp.value = '';
+      }
+    });
+    root.querySelector('#jellyReloadBtn')?.addEventListener('click', () => {
+      const frame = root.querySelector('#jellykitFrame');
+      if (frame) {
+        const cur = frame.src;
+        frame.src = cur;
+        showToast('Reloaded JellyKit frame');
+      }
+    });
+    root.querySelector('#jellyToggleTallBtn')?.addEventListener('click', (ev) => {
+      state.jellykitTall = !state.jellykitTall;
+      const frame = root.querySelector('#jellykitFrame');
+      if (frame) frame.classList.toggle('tall', state.jellykitTall);
+      ev.currentTarget.textContent = state.jellykitTall ? 'Standard height' : 'Expand workspace';
+    });
+    root.querySelector('#jellyCopyUrlBtn')?.addEventListener('click', () => {
+      const urlText = root.querySelector('#jellyCurrentUrl')?.textContent || fullUrl;
+      navigator.clipboard?.writeText(urlText).then(() => showToast('Copied JellyKit URL'));
+    });
+  }
+
   let lastAnimatedKey = null;
 
   function animateKpiCounters(root) {
@@ -1920,6 +2072,7 @@ ANTHROPIC_BASE_URL=${esc(px.omniUrl || `${px.url}/omni`)} claude</pre>
       case 'memory': renderMemory(root); break;
       case 'modes': renderModes(root); break;
       case 'card': renderCardView(root, sess); break;
+      case 'jellykit': renderJellyKit(root); break;
       case 'overview':
       default: renderOverview(root, sess); break;
     }
@@ -2005,7 +2158,7 @@ ANTHROPIC_BASE_URL=${esc(px.omniUrl || `${px.url}/omni`)} claude</pre>
     const tag = (ev.target?.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea' || tag === 'select' || ev.target?.isContentEditable) return;
     const idx = Number(ev.key) - 1;
-    if (idx >= 0 && idx < VALID_VIEWS.length && ev.key >= '1' && ev.key <= '8') {
+    if (idx >= 0 && idx < VALID_VIEWS.length && ev.key >= '1' && ev.key <= '9') {
       setView(VALID_VIEWS[idx]);
     } else if (ev.key === 't' || ev.key === 'T') {
       document.getElementById('overviewTestOmniBtn')?.click();

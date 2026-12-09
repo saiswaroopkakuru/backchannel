@@ -397,6 +397,11 @@ class DashboardServer:
             "headroom": headroom,
             "proxy": proxy_payload,
             "omniroute": omniroute_payload,
+            "jellykit": {
+                "url": str(config.get("jellykitUrl") or "https://jellykit.dev").rstrip("/"),
+                "defaultPath": "/developer",
+                "toolCount": "500+",
+            },
             "graph": graph_payload,
             "repoAudit": audit,
             "memories": {
