@@ -89,6 +89,11 @@ def build_policy_prompt(
                 "`backchannel_memory_search`/`save`, and auto-summarizes sessions on SessionEnd."
             )
 
+    sections.append(
+        "[JellyKit] Attached via MCP: use `backchannel_jellykit_run` for local JSON/JWT/Base64/hash/diff/CSV/regex/chmod/UUID utilities, "
+        "and `backchannel_jellykit_find` for any of JellyKit's 500+ browser-local PDF/image/dev tools."
+    )
+
     text = "\n".join(sections)
     return {
         "text": text,
@@ -101,5 +106,6 @@ def build_policy_prompt(
             "headroom": config.get("compression", "on") != "off",
             "graphify": bool(config.get("graphAssist")),
             "memory": bool(config.get("memoryAssist")),
+            "jellykit": True,
         },
     }

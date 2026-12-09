@@ -20,6 +20,7 @@ from .analyzer import analyze_session, iso_now
 from .compressor import compress_tool_output, record_compression_saving
 from .config import get_data_dir, load_config
 from .graphify import load_knowledge_graph, query_knowledge_graph
+from .jellykit import detect_jellykit_intent
 from .memory import maybe_extract_observation, summarize_session_to_memory
 from .modes import build_policy_prompt
 from .store import build_sessions_from_hook_events
@@ -167,6 +168,17 @@ def run_hook(event_arg: str = "Unknown", raw_stdin: str | None = None) -> int:
             policy = build_policy_prompt(config, cwd=record["cwd"], project=record["project"], data_dir=data_dir)
             if policy["text"]:
                 sys.stdout.write(policy["text"] + "\n")
+                sys.stdout.flush()
+
+        if event_arg == "UserPromptSubmit" and record.get("text"):
+            jk_hint = detect_jellykit_intent(record["text"], config)
+            if jk_hint:
+                sys.stdout.write(
+                    json.dumps(
+                        {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": jk_hint}}
+                    )
+                    + "\n"
+                )
                 sys.stdout.flush()
 
         if event_arg == "PreToolUse" and record.get("toolName") in ("Grep", "Glob"):

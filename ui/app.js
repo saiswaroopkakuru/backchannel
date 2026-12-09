@@ -51,11 +51,20 @@ Test Files  1 failed | 7 passed (8)`;
     { label: 'Image Compress', path: '/tools/image-compress' },
     { label: 'Code to Image', path: '/tools/code-to-image' }
   ];
-  const initialHash = (window.location.hash || '#overview').replace('#', '');
+  const rawHash = (window.location.hash || '#overview').replace('#', '');
+  const hashParts = rawHash.split('/');
+  const initialHash = hashParts[0];
+  const initialJellySlug = initialHash === 'jellykit' && hashParts[1] ? hashParts.slice(1).join('/') : null;
+  const resolveJellyPath = (slug) => {
+    if (!slug) return '/developer';
+    const clean = slug.replace(/^\/+/, '');
+    const cats = new Set(['tools', 'developer', 'data', 'pdf', 'images', 'security', 'design', 'text', 'files', 'media']);
+    return cats.has(clean) ? `/${clean}` : (clean.startsWith('tools/') ? `/${clean}` : `/tools/${clean}`);
+  };
 
   const state = {
     view: VALID_VIEWS.includes(initialHash) ? initialHash : (initialHash === 'setup' ? 'modes' : 'overview'),
-    jellykitPath: '/developer',
+    jellykitPath: resolveJellyPath(initialJellySlug),
     jellykitTall: false,
     mode: 'auto',
     data: null,
@@ -2131,7 +2140,16 @@ ANTHROPIC_BASE_URL=${esc(px.omniUrl || `${px.url}/omni`)} claude</pre>
     ev.currentTarget.setAttribute('aria-expanded', String(sb.classList.toggle('open')));
   });
   window.addEventListener('hashchange', () => {
-    const v = (window.location.hash || '#overview').replace('#', '');
+    const raw = (window.location.hash || '#overview').replace('#', '');
+    const parts = raw.split('/');
+    const v = parts[0];
+    if (v === 'jellykit' && parts[1]) {
+      state.jellykitPath = resolveJellyPath(parts.slice(1).join('/'));
+      state.view = 'jellykit';
+      renderJellyKit(document.getElementById('viewRoot'), true);
+      updateSidebar();
+      return;
+    }
     if (VALID_VIEWS.includes(v) && v !== state.view) { state.view = v; render(); }
   });
   let resizeTimer = null;

@@ -66,7 +66,7 @@ _cli_cache: dict[str, Any] = {
     "version": "checking…",
     "pluginEnabled": False,
     "pluginVersion": __version__,
-    "mcpTools": 13,
+    "mcpTools": 15,
     "checkedAt": 0.0,
 }
 _cli_probe_running = False
@@ -96,7 +96,7 @@ def _refresh_claude_cli_async(on_done: Any = None) -> None:
                     "version": "not detected",
                     "pluginEnabled": False,
                     "pluginVersion": __version__,
-                    "mcpTools": 13,
+                    "mcpTools": 15,
                     "checkedAt": time.time(),
                 }
             else:
@@ -116,7 +116,7 @@ def _refresh_claude_cli_async(on_done: Any = None) -> None:
                     "version": ver,
                     "pluginEnabled": enabled,
                     "pluginVersion": __version__,
-                    "mcpTools": 13,
+                    "mcpTools": 15,
                     "checkedAt": time.time(),
                 }
         except Exception:
@@ -125,7 +125,7 @@ def _refresh_claude_cli_async(on_done: Any = None) -> None:
                 "version": "not detected",
                 "pluginEnabled": False,
                 "pluginVersion": __version__,
-                "mcpTools": 13,
+                "mcpTools": 15,
                 "checkedAt": time.time(),
             }
 

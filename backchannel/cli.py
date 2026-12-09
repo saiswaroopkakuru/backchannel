@@ -43,6 +43,7 @@ from .daemon import (
 )
 from .doc_compress import compress_markdown_file
 from .graphify import build_knowledge_graph, load_knowledge_graph, query_knowledge_graph
+from .jellykit import run_jellykit_utility, search_jellykit_tools
 from .memory import add_memory, delete_memory, load_memories, search_memories, summarize_session_to_memory
 from .modes import build_policy_prompt
 from .proxy import HeadroomProxyServer
@@ -696,7 +697,7 @@ def _run_dashboard(flags: dict[str, Any]) -> None:
     print(f"  Mode           : {'demo' if flags.get('demo') else 'auto (live transcripts + hooks, demo fallback)'}")
     print(
         f"  Engines        : Caveman({cfg['voice']}) · Ponytail({cfg['minimalism']}) · Headroom({cfg['compression']}) "
-        f"· Graphify({'on' if cfg['graphAssist'] else 'off'}) · Claude-Mem({'on' if cfg['memoryAssist'] else 'off'}) · MCP(13 tools)"
+        f"· Graphify({'on' if cfg['graphAssist'] else 'off'}) · Claude-Mem({'on' if cfg['memoryAssist'] else 'off'}) · JellyKit(500+) · MCP(15 tools)"
     )
     print("  Stop           : Ctrl+C")
     if not flags.get("no-open") and os.environ.get("CI") != "true":
@@ -711,6 +712,19 @@ def _run_dashboard(flags: dict[str, Any]) -> None:
 def _run_jellykit(positionals: list[str], flags: dict[str, Any]) -> None:
     cfg = load_config()
     base = str(cfg.get("jellykitUrl") or "https://jellykit.dev").rstrip("/")
+    port = int(cfg.get("dashboardPort") or 4242)
+    if positionals and positionals[0] == "run" and len(positionals) >= 2:
+        action = positionals[1]
+        inp = positionals[2] if len(positionals) >= 3 else ("" if sys.stdin.isatty() else sys.stdin.read())
+        inp2 = positionals[3] if len(positionals) >= 4 else ""
+        res = run_jellykit_utility(action, input_text=inp, input2=inp2, base_url=base, dashboard_port=port)
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+        return
+    if positionals and positionals[0] == "find":
+        q = " ".join(positionals[1:])
+        res = search_jellykit_tools(q, base_url=base, dashboard_port=port, open_browser=bool(flags.get("open")))
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+        return
     raw = positionals[0].strip() if positionals else "/developer"
     if raw.startswith("http://") or raw.startswith("https://"):
         url = raw

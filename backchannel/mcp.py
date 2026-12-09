@@ -1,4 +1,4 @@
-"""Zero-dependency unified MCP JSON-RPC 2.0 stdio server for backchannel (13 native tools)."""
+"""Zero-dependency unified MCP JSON-RPC 2.0 stdio server for backchannel (15 native tools)."""
 
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ from .compressor import (
 from .config import load_config, save_config
 from .doc_compress import compress_markdown_file
 from .graphify import build_knowledge_graph, extract_pdf_facts, load_knowledge_graph, query_knowledge_graph
+from .jellykit import LOCAL_ACTIONS, run_jellykit_utility, search_jellykit_tools
 from .memory import add_memory, delete_memory, load_memories, search_memories, summarize_session_to_memory
 from .modes import build_policy_prompt
 from .repo_audit import run_repo_audit
@@ -169,6 +170,34 @@ MCP_TOOLS: list[dict[str, Any]] = [
                 "maxChars": {"type": "number", "description": "Maximum characters to return (default 12000)"},
             },
             "required": ["filePath"],
+        },
+    },
+    {
+        "name": "backchannel_jellykit_run",
+        "description": "Run a JellyKit developer/data/security utility locally inside Claude Code with zero uploads (json_format, json_minify, json_validate, jwt_decode, base64_encode, base64_decode, url_encode, url_decode, hex_encode, hex_decode, hash, diff, csv_to_json, json_to_csv, regex_test, uuid, password, case_convert, chmod, word_count).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": list(LOCAL_ACTIONS), "description": "Local JellyKit utility action to execute"},
+                "input": {"type": "string", "description": "Primary text input (JSON, JWT, CSV, Base64, chmod mode, etc.)"},
+                "input2": {"type": "string", "description": "Secondary text input (for diff comparison or regex pattern)"},
+                "filePath": {"type": "string", "description": "Optional local file path to read/hash/encode"},
+                "options": {"type": "object", "description": "Optional settings (e.g. algorithm='sha256'|'all', indent=2, style='snake', length=20, pattern='...', flags='i')"},
+            },
+            "required": ["action"],
+        },
+    },
+    {
+        "name": "backchannel_jellykit_find",
+        "description": "Search JellyKit's 500+ browser-local tools (PDF merge/split/compress, image compress/convert/resize, cURL converter, EXIF remover, QR/barcode, CSS/color, audio, dev utilities) and return verified jellykit.dev + Backchannel dashboard deep-links (optionally opening the tool in the browser).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "Tool keyword or task (e.g. 'pdf merge', 'image compress', 'jwt', 'curl')"},
+                "category": {"type": "string", "enum": ["all", "developer", "data", "pdf", "images", "security", "design", "text", "files", "media"]},
+                "limit": {"type": "number", "description": "Max matches (default 8)"},
+                "open": {"type": "boolean", "description": "If true, open the top matched tool inside Backchannel's embedded JellyKit dashboard tab"},
+            },
         },
     },
 ]
@@ -332,6 +361,29 @@ def handle_tool_call(
         raw = abs_path.read_text(encoding="utf-8", errors="replace")
         text = _extract_html_text(raw) if ext in (".html", ".htm") else raw
         return {"filePath": str(abs_path), "kind": ext.lstrip(".") or "text", "text": text[:max_chars]}
+
+    if name == "backchannel_jellykit_run":
+        cfg = load_config(data_dir)
+        return run_jellykit_utility(
+            str(args.get("action") or ""),
+            input_text=str(args.get("input") or ""),
+            input2=str(args.get("input2") or ""),
+            file_path=str(args["filePath"]) if args.get("filePath") else None,
+            options=args.get("options") if isinstance(args.get("options"), dict) else None,
+            base_url=str(cfg.get("jellykitUrl") or "https://jellykit.dev"),
+            dashboard_port=int(cfg.get("dashboardPort") or 4242),
+        )
+
+    if name == "backchannel_jellykit_find":
+        cfg = load_config(data_dir)
+        return search_jellykit_tools(
+            str(args.get("query") or ""),
+            category=str(args.get("category") or "all"),
+            limit=int(args.get("limit") or 8),
+            base_url=str(cfg.get("jellykitUrl") or "https://jellykit.dev"),
+            dashboard_port=int(cfg.get("dashboardPort") or 4242),
+            open_browser=bool(args.get("open")),
+        )
 
     raise ValueError(f"Unknown MCP tool: {name}")
 

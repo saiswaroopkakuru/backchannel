@@ -400,8 +400,48 @@ class TestServerMcpAndDaemon(unittest.TestCase):
             self.assertEqual(init["result"]["serverInfo"]["name"], "backchannel")
 
             listed = handle_jsonrpc_message({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}, data_dir=tmp, cwd=REPO_ROOT)
-            self.assertEqual(len(listed["result"]["tools"]), 13)
-            self.assertEqual(len(MCP_TOOLS), 13)
+            self.assertEqual(len(listed["result"]["tools"]), 15)
+            self.assertEqual(len(MCP_TOOLS), 15)
+
+            jk_jwt = handle_jsonrpc_message(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 5,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "backchannel_jellykit_run",
+                        "arguments": {
+                            "action": "jwt_decode",
+                            "input": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyXzEiLCJyb2xlIjoiYWRtaW4ifQ.sig",
+                        },
+                    },
+                },
+                data_dir=tmp,
+                cwd=REPO_ROOT,
+            )
+            jk_payload = json.loads(jk_jwt["result"]["content"][0]["text"])
+            self.assertTrue(jk_payload["ok"])
+            self.assertEqual(jk_payload["result"]["payload"]["role"], "admin")
+            self.assertIn("jellykit.dev/tools/jwt-decoder", jk_payload["jellykitUrl"])
+
+            jk_find = handle_jsonrpc_message(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 6,
+                    "method": "tools/call",
+                    "params": {"name": "backchannel_jellykit_find", "arguments": {"query": "merge pdf"}},
+                },
+                data_dir=tmp,
+                cwd=REPO_ROOT,
+            )
+            jk_find_payload = json.loads(jk_find["result"]["content"][0]["text"])
+            self.assertGreaterEqual(jk_find_payload["count"], 1)
+            self.assertEqual(jk_find_payload["matches"][0]["slug"], "pdf-merge")
+
+            from backchannel.jellykit import detect_jellykit_intent
+            hint = detect_jellykit_intent("please decode this jwt token for me")
+            self.assertIsNotNone(hint)
+            self.assertIn("backchannel_jellykit_run", hint or "")
 
             saved = handle_jsonrpc_message(
                 {
