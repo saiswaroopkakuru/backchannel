@@ -14,6 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
+from urllib.request import ProxyHandler, Request, build_opener
 
 from . import __version__
 from .analyzer import iso_now, summarize_portfolio
@@ -24,7 +25,13 @@ from .compressor import (
     load_savings_ledger,
     record_compression_saving,
 )
-from .config import load_config, resolve_omniroute_upstream, resolve_proxy_upstream, save_config
+from .config import (
+    load_config,
+    read_omniroute_settings,
+    resolve_omniroute_upstream,
+    resolve_proxy_upstream,
+    save_config,
+)
 from .demo_data import create_live_simulation_script
 from .doc_compress import compress_markdown_text
 from .graphify import build_knowledge_graph, load_knowledge_graph, query_knowledge_graph
@@ -140,6 +147,105 @@ def probe_claude_cli(on_done: Any = None) -> dict[str, Any]:
         snap = dict(_cli_cache)
     if stale:
         _refresh_claude_cli_async(on_done)
+    return snap
+
+
+_DIRECT_OPENER = build_opener(ProxyHandler({}))
+_omni_cache_lock = threading.Lock()
+_omni_cache: dict[str, Any] = {
+    "online": False,
+    "status": None,
+    "latencyMs": None,
+    "models": [],
+    "modelCount": 0,
+    "model": None,
+    "hasAuthToken": False,
+    "checkedAt": 0.0,
+}
+_omni_probe_running = False
+
+
+def probe_omniroute_sync(omni_url: str, *, via_proxy_url: str | None = None) -> dict[str, Any]:
+    """Probe OmniRoute (directly or through Backchannel's /omni proxy) and collect live models."""
+    omni_settings = read_omniroute_settings() or {}
+    env = omni_settings.get("env") if isinstance(omni_settings.get("env"), dict) else {}
+    token = str(env.get("ANTHROPIC_AUTH_TOKEN") or "").strip()
+    configured_model = str(env.get("ANTHROPIC_MODEL") or env.get("ANTHROPIC_DEFAULT_SONNET_MODEL") or "").strip() or None
+
+    base = (via_proxy_url or omni_url).rstrip("/")
+    t0 = time.time()
+    online = False
+    status_code: int | None = None
+    models: list[str] = []
+
+    # 1. Try /v1/models (with auth token if configured)
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    try:
+        req = Request(f"{base}/v1/models", headers=headers, method="GET")
+        with _DIRECT_OPENER.open(req, timeout=2.0) as resp:
+            status_code = resp.status
+            online = True
+            body = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            if isinstance(body, dict) and isinstance(body.get("data"), list):
+                models = [str(m.get("id")) for m in body["data"] if isinstance(m, dict) and m.get("id")][:20]
+    except Exception as exc:
+        code = getattr(exc, "code", None)
+        if code is not None:
+            status_code = int(code)
+            online = True
+
+    # 2. Fallback root ping if /v1/models wasn't reachable via proxy
+    if not online:
+        try:
+            with _DIRECT_OPENER.open(f"{omni_url.rstrip('/')}/", timeout=1.5) as resp:
+                status_code = resp.status
+                online = True
+        except Exception as exc:
+            code = getattr(exc, "code", None)
+            if code is not None:
+                status_code = int(code)
+                online = True
+
+    latency_ms = round((time.time() - t0) * 1000) if online else None
+    result = {
+        "online": online,
+        "status": status_code,
+        "latencyMs": latency_ms,
+        "models": models,
+        "modelCount": len(models),
+        "model": configured_model or (models[0] if models else None),
+        "hasAuthToken": bool(token),
+        "checkedAt": time.time(),
+    }
+    with _omni_cache_lock:
+        _omni_cache.update(result)
+    return result
+
+
+def probe_omniroute_cached(omni_url: str, on_done: Any = None) -> dict[str, Any]:
+    global _omni_probe_running
+    with _omni_cache_lock:
+        stale = (time.time() - float(_omni_cache.get("checkedAt", 0.0))) > 10.0
+        snap = dict(_omni_cache)
+        should_start = stale and not _omni_probe_running
+        if should_start:
+            _omni_probe_running = True
+
+    if should_start:
+        def worker() -> None:
+            global _omni_probe_running
+            try:
+                probe_omniroute_sync(omni_url)
+            finally:
+                with _omni_cache_lock:
+                    _omni_probe_running = False
+            if on_done:
+                try:
+                    on_done()
+                except Exception:
+                    pass
+
+        threading.Thread(target=worker, daemon=True).start()
     return snap
 
 
@@ -269,6 +375,17 @@ class DashboardServer:
             else {"active": False, "sessionId": None, "step": 0, "total": 0}
         )
 
+        omni_upstream_url = str(proxy_payload.get("omniUpstream") or resolve_omniroute_upstream(config))
+        omni_probe = probe_omniroute_cached(omni_upstream_url, lambda: self.broadcast("state"))
+        omniroute_payload = {
+            **omni_probe,
+            "url": omni_upstream_url,
+            "proxyUrl": proxy_payload["omniUrl"],
+            "routeMode": config.get("proxyRoute", "auto"),
+            "requestsProxied": proxy_payload.get("omniRequestsProxied", 0),
+            "requestsCompressed": proxy_payload.get("omniRequestsCompressed", 0),
+        }
+
         return {
             "version": __version__,
             "activeSource": result["activeSource"],
@@ -279,6 +396,7 @@ class DashboardServer:
             "policy": policy,
             "headroom": headroom,
             "proxy": proxy_payload,
+            "omniroute": omniroute_payload,
             "graph": graph_payload,
             "repoAudit": audit,
             "memories": {
@@ -645,6 +763,54 @@ class DashboardServer:
                     if pathname == "/api/proxy/stop":
                         dash.stop_proxy()
                         self._send_json(200, {"ok": True})
+                        return
+
+                    if pathname == "/api/omniroute/test":
+                        cfg = load_config(dash.data_dir)
+                        with dash._lock:
+                            px_inst = dash.proxy_instance
+                            px_port = dash.proxy_port
+                        omni_url = px_inst.omni_str if px_inst else resolve_omniroute_upstream(cfg)
+                        via_proxy = f"http://127.0.0.1:{px_port}/omni" if (px_inst and px_port) else None
+                        res = probe_omniroute_sync(omni_url, via_proxy_url=via_proxy)
+                        dash.broadcast("state")
+                        self._send_json(
+                            200,
+                            {
+                                "ok": bool(res["online"]),
+                                "url": omni_url,
+                                "proxyUrl": via_proxy or f"http://127.0.0.1:{cfg.get('proxyPort', 4243)}/omni",
+                                **res,
+                            },
+                        )
+                        return
+
+                    if pathname == "/api/omniroute/wake":
+                        cfg = load_config(dash.data_dir)
+                        omni_url = resolve_omniroute_upstream(cfg)
+                        if os.name == "nt":
+                            try:
+                                subprocess.run(
+                                    [
+                                        "powershell.exe",
+                                        "-NoProfile",
+                                        "-Command",
+                                        "Start-ScheduledTask -TaskName OmniRoute -ErrorAction SilentlyContinue",
+                                    ],
+                                    capture_output=True,
+                                    timeout=4,
+                                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                                )
+                            except Exception:
+                                pass
+                        res = probe_omniroute_sync(omni_url)
+                        for _ in range(5):
+                            if res["online"]:
+                                break
+                            time.sleep(0.6)
+                            res = probe_omniroute_sync(omni_url)
+                        dash.broadcast("state")
+                        self._send_json(200, {"ok": bool(res["online"]), "url": omni_url, **res})
                         return
 
                     if pathname == "/api/graph/build":

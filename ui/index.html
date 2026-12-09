@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>backchannel — Unified 6-in-1 Claude Code Dashboard</title>
+  <title>backchannel — Unified 6-in-1 + OmniRoute Dashboard</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -57,6 +57,16 @@
           <button type="button" data-cfg-key="voice" data-cfg-val="terse">terse</button>
           <button type="button" data-cfg-key="voice" data-cfg-val="ultra">ultra</button>
           <button type="button" data-cfg-key="voice" data-cfg-val="megacave">mega</button>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;margin-bottom:2px;">
+          <span class="scope-label" style="text-transform:uppercase;font-size:10px;font-weight:600;letter-spacing:0.04em;">OmniRoute</span>
+          <span id="sidebarRouteValue" style="font-size:11px;color:var(--accent);font-family:var(--mono);font-weight:600;">auto</span>
+        </div>
+        <div class="segmented full-width" role="group" aria-label="Proxy route mode">
+          <button type="button" data-cfg-key="proxyRoute" data-cfg-val="auto">auto</button>
+          <button type="button" data-cfg-key="proxyRoute" data-cfg-val="primary">primary</button>
+          <button type="button" data-cfg-key="proxyRoute" data-cfg-val="omni">omni</button>
         </div>
       </div>
 

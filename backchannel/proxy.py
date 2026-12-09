@@ -14,7 +14,7 @@ from urllib.parse import urlparse
 
 from .analyzer import estimate_tokens, iso_now
 from .compressor import compress_tool_output, record_compression_saving
-from .config import load_config, resolve_omniroute_upstream, resolve_proxy_upstream
+from .config import load_config, read_omniroute_settings, resolve_omniroute_upstream, resolve_proxy_upstream
 
 
 def _slim_json_payload(text: str, mode: str) -> str | None:
@@ -239,9 +239,11 @@ class HeadroomProxyServer:
 
             def _handle_all(self) -> None:
                 raw_url = self.path or "/"
+                cfg = load_config(proxy_self.data_dir)
+                route_mode = str(cfg.get("proxyRoute") or "auto")
                 if self.command == "GET" and raw_url == "/_backchannel/health":
                     with proxy_self._lock:
-                        payload = json.dumps({"ok": True, **proxy_self.stats}).encode("utf-8")
+                        payload = json.dumps({"ok": True, "routeMode": route_mode, **proxy_self.stats}).encode("utf-8")
                     self.send_response(200)
                     self.send_header("Content-Type", "application/json; charset=utf-8")
                     self.send_header("Content-Length", str(len(payload)))
@@ -251,7 +253,7 @@ class HeadroomProxyServer:
 
                 route_hdr = (self.headers.get("x-backchannel-route") or "").lower()
                 has_omni = raw_url == "/omni" or raw_url.startswith("/omni/") or raw_url.startswith("/omni?")
-                is_omni = has_omni or route_hdr == "omni"
+                is_omni = has_omni or route_hdr == "omni" or route_mode == "omni"
                 effective_url = (raw_url[5:] or "/") if has_omni else raw_url
                 target_url = proxy_self.omni_url if is_omni else proxy_self.upstream_url
 
@@ -319,6 +321,11 @@ class HeadroomProxyServer:
                 for k, v in self.headers.items():
                     if k.lower() not in _HOP_BY_HOP:
                         fwd_headers[k] = v
+                if is_omni and not any(k.lower() in ("authorization", "x-api-key") for k in fwd_headers):
+                    omni_cfg = read_omniroute_settings()
+                    omni_tok = ((omni_cfg or {}).get("env") or {}).get("ANTHROPIC_AUTH_TOKEN")
+                    if omni_tok:
+                        fwd_headers["Authorization"] = f"Bearer {omni_tok}"
                 fwd_headers["Host"] = target_url.netloc
                 if body_bytes:
                     fwd_headers["Content-Length"] = str(len(body_bytes))

@@ -148,6 +148,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
                 "voice": {"type": "string", "enum": ["off", "terse", "ultra", "megacave"]},
                 "minimalism": {"type": "string", "enum": ["off", "lite", "full", "ultra"]},
                 "compression": {"type": "string", "enum": ["off", "on", "aggressive"]},
+                "proxyRoute": {"type": "string", "enum": ["auto", "primary", "omni"]},
                 "graphAssist": {"type": "boolean"},
                 "memoryAssist": {"type": "boolean"},
             },
@@ -302,7 +303,7 @@ def handle_tool_call(
     if name == "backchannel_mode":
         patch = {
             k: args[k]
-            for k in ("voice", "minimalism", "compression", "graphAssist", "memoryAssist")
+            for k in ("voice", "minimalism", "compression", "proxyRoute", "graphAssist", "memoryAssist")
             if k in args and args[k] is not None
         }
         cfg = save_config(patch, data_dir) if patch else load_config(data_dir)

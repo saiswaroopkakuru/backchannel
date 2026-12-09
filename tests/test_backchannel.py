@@ -11,7 +11,9 @@ import unittest
 import zlib
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
-from urllib.request import Request, urlopen
+from urllib.request import ProxyHandler, Request, build_opener
+
+_OPENER = build_opener(ProxyHandler({}))
 
 from backchannel.analyzer import analyze_message_text, analyze_session
 from backchannel.compressor import compress_tool_output, load_savings_ledger
@@ -48,7 +50,7 @@ def _http_json(url: str, method: str = "GET", body: dict | None = None, headers:
     data = json.dumps(body).encode("utf-8") if body is not None else None
     hdrs = {"Content-Type": "application/json", **(headers or {})}
     req = Request(url, data=data, headers=hdrs, method=method)
-    with urlopen(req, timeout=5) as resp:
+    with _OPENER.open(req, timeout=5) as resp:
         return resp.status, json.loads(resp.read().decode("utf-8"))
 
 
@@ -325,12 +327,19 @@ class TestProxyAndOmniRoute(unittest.TestCase):
             self.assertEqual(r3["path"], "/v1/messages?beta=true")
             self.assertLess(r3["bytes"], orig_size)
 
+            # 3b. Setting proxyRoute="omni" routes even normal /v1/messages straight to OmniRoute
+            save_config({"proxyRoute": "omni"}, tmp)
+            status3b, r3b = _http_json(f"http://127.0.0.1:{px_port}/v1/messages", "POST", req_body)
+            self.assertEqual(status3b, 200)
+            self.assertEqual(r3b["server"], "omniroute")
+            save_config({"proxyRoute": "auto"}, tmp)
+
             # 4. Health & savings ledger
             _, health = _http_json(f"http://127.0.0.1:{px_port}/_backchannel/health")
             self.assertTrue(health["ok"])
             self.assertEqual(health["omniUpstream"], f"http://127.0.0.1:{o_port}")
-            self.assertEqual(health["omniRequestsProxied"], 1)
-            self.assertEqual(health["omniRequestsCompressed"], 1)
+            self.assertEqual(health["omniRequestsProxied"], 2)
+            self.assertEqual(health["omniRequestsCompressed"], 2)
 
             ledger = load_savings_ledger(tmp)
             sources = {e["source"] for e in ledger}
@@ -351,7 +360,7 @@ class TestServerMcpAndDaemon(unittest.TestCase):
         dash = DashboardServer(demo=True, data_dir=tmp, graph_dir=REPO_ROOT)
         port = dash.start(port=0)
         try:
-            with urlopen(f"http://127.0.0.1:{port}/", timeout=5) as resp:
+            with _OPENER.open(f"http://127.0.0.1:{port}/", timeout=5) as resp:
                 html = resp.read().decode("utf-8")
                 self.assertEqual(resp.status, 200)
                 self.assertIn("backchannel", html)
@@ -360,10 +369,13 @@ class TestServerMcpAndDaemon(unittest.TestCase):
             self.assertEqual(status, 200)
             self.assertGreaterEqual(len(state["sessions"]), 3)
             self.assertIn("omniUrl", state["proxy"])
+            self.assertIn("omniroute", state)
+            self.assertIn("routeMode", state["omniroute"])
 
-            status, cfg_res = _http_json(f"http://127.0.0.1:{port}/api/config", "POST", {"voice": "ultra"})
+            status, cfg_res = _http_json(f"http://127.0.0.1:{port}/api/config", "POST", {"voice": "ultra", "proxyRoute": "omni"})
             self.assertEqual(status, 200)
             self.assertEqual(cfg_res["config"]["voice"], "ultra")
+            self.assertEqual(cfg_res["config"]["proxyRoute"], "omni")
 
             status, mem_res = _http_json(f"http://127.0.0.1:{port}/api/memories", "POST", {"title": "Test note", "body": "Body detail", "project": "test"})
             self.assertEqual(status, 201)
@@ -373,7 +385,7 @@ class TestServerMcpAndDaemon(unittest.TestCase):
             self.assertEqual(status, 200)
             self.assertTrue(del_res["ok"])
 
-            with urlopen(f"http://127.0.0.1:{port}/api/card.svg?mode=demo&scope=portfolio", timeout=5) as resp:
+            with _OPENER.open(f"http://127.0.0.1:{port}/api/card.svg?mode=demo&scope=portfolio", timeout=5) as resp:
                 svg = resp.read().decode("utf-8")
                 self.assertEqual(resp.status, 200)
                 self.assertIn("<svg", svg)

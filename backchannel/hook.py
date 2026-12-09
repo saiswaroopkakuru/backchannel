@@ -12,7 +12,9 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
-from urllib.request import Request, urlopen
+from urllib.request import ProxyHandler, Request, build_opener
+
+_DIRECT_OPENER = build_opener(ProxyHandler({}))
 
 from .analyzer import analyze_session, iso_now
 from .compressor import compress_tool_output, record_compression_saving
@@ -227,7 +229,7 @@ def run_hook(event_arg: str = "Unknown", raw_stdin: str | None = None) -> int:
                     headers={"Content-Type": "application/json"},
                     method="POST",
                 )
-                with urlopen(req, timeout=0.25):
+                with _DIRECT_OPENER.open(req, timeout=0.25):
                     pass
             except Exception:
                 pass

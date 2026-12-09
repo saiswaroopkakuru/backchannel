@@ -13,7 +13,9 @@ import time
 import webbrowser
 from pathlib import Path
 from typing import Any
-from urllib.request import urlopen
+from urllib.request import ProxyHandler, build_opener
+
+_DIRECT_OPENER = build_opener(ProxyHandler({}))
 
 from . import __version__
 from .analyzer import iso_now, summarize_portfolio
@@ -106,7 +108,7 @@ Individual engine commands:
 
 def _probe_http_up(url: str, timeout: float = 1.0) -> bool:
     try:
-        with urlopen(url, timeout=timeout):
+        with _DIRECT_OPENER.open(url, timeout=timeout):
             return True
     except Exception as exc:
         # HTTP errors (e.g. 401/404) still prove the server is listening
@@ -397,6 +399,7 @@ def _run_mode(positionals: list[str]) -> None:
         print(f"  compression (Headroom) : {cfg['compression']}  (off | on | aggressive)")
         print(f"  graph (Graphify)       : {'on' if cfg['graphAssist'] else 'off'}")
         print(f"  memory (Claude-Mem)    : {'on' if cfg['memoryAssist'] else 'off'}")
+        print(f"  route (OmniRoute)      : {cfg.get('proxyRoute', 'auto')}  (auto | primary | omni)")
         print(f"\nSessionStart prompt footprint: ~{policy['estimatedTokens']} tokens")
         if policy["text"]:
             print(f"\n{policy['text']}")
@@ -422,8 +425,13 @@ def _run_mode(positionals: list[str]) -> None:
         patch["graphAssist"] = val not in ("off", "false", "0")
     elif key in ("memory", "mem"):
         patch["memoryAssist"] = val not in ("off", "false", "0")
+    elif key in ("route", "omni", "omniroute", "proxyRoute"):
+        if val not in VALID_ENUMS["proxyRoute"]:
+            print(f'Invalid route "{val}". Use: {", ".join(VALID_ENUMS["proxyRoute"])}', file=sys.stderr)
+            sys.exit(1)
+        patch["proxyRoute"] = val
     else:
-        print(f"Unknown mode key: {key}. Use: voice | minimalism | compression | graph | memory", file=sys.stderr)
+        print(f"Unknown mode key: {key}. Use: voice | minimalism | compression | graph | memory | route", file=sys.stderr)
         sys.exit(1)
 
     nxt = save_config(patch)

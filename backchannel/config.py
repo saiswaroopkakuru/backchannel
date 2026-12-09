@@ -21,12 +21,14 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "proxyPort": 4243,
     "proxyUpstream": "https://api.anthropic.com",
     "omniRouteUrl": "http://127.0.0.1:20128",
+    "proxyRoute": "auto",  # auto | primary | omni
 }
 
 VALID_ENUMS: dict[str, tuple[str, ...]] = {
     "voice": ("off", "terse", "ultra", "megacave"),
     "minimalism": ("off", "lite", "full", "ultra"),
     "compression": ("off", "on", "aggressive"),
+    "proxyRoute": ("auto", "primary", "omni"),
 }
 
 _HTTP_URL_RE = re.compile(r"^https?://", re.IGNORECASE)
@@ -56,6 +58,8 @@ def sanitize_config(raw: dict[str, Any] | None = None) -> dict[str, Any]:
         out["minimalism"] = raw["minimalism"]
     if raw.get("compression") in VALID_ENUMS["compression"]:
         out["compression"] = raw["compression"]
+    if raw.get("proxyRoute") in VALID_ENUMS["proxyRoute"]:
+        out["proxyRoute"] = raw["proxyRoute"]
     if isinstance(raw.get("graphAssist"), bool):
         out["graphAssist"] = raw["graphAssist"]
     if isinstance(raw.get("memoryAssist"), bool):

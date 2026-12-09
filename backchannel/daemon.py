@@ -10,7 +10,9 @@ import sys
 import time
 from pathlib import Path
 from typing import Any
-from urllib.request import urlopen
+from urllib.request import ProxyHandler, build_opener
+
+_DIRECT_OPENER = build_opener(ProxyHandler({}))
 
 from .analyzer import iso_now
 from .config import get_data_dir, load_config, resolve_omniroute_upstream, resolve_proxy_upstream
@@ -103,7 +105,7 @@ def clear_daemon_state(override_dir: str | Path | None = None) -> None:
 
 def probe_json(url: str, timeout: float = 1.5) -> dict[str, Any] | None:
     try:
-        with urlopen(url, timeout=timeout) as resp:
+        with _DIRECT_OPENER.open(url, timeout=timeout) as resp:
             if resp.status != 200:
                 return None
             return json.loads(resp.read().decode("utf-8"))
