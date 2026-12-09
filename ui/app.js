@@ -440,11 +440,11 @@ Test Files  1 failed | 7 passed (8)`;
         </div>
       </section>
 
-      <section class="console-shell" aria-label="3D AI Neural Core, live routing pipeline and 6-in-1 engine console">
+      <section class="console-shell" aria-label="backchannel live routing pipeline and 6-in-1 engine console">
         <div class="ai-core-stage">
-          <div class="ai-core-box" id="aiCoreBox" title="Interactive 3D AI Neural Core — move cursor to orbit, click to send holographic pulse">
+          <div class="ai-core-box" id="aiCoreBox" title="Interactive backchannel 3D core — move cursor to orbit, click to pulse">
             <canvas id="aiCoreCanvas" class="ai-core-canvas"></canvas>
-            <span class="ai-core-tag">Neural core · 3D</span>
+            <span class="ai-core-tag">backchannel</span>
             <span class="ai-core-pulse-hint">${omni.online ? 'synced' : 'standby'}</span>
           </div>
 
