@@ -670,6 +670,8 @@ class BackchannelStore:
         self.simulated_sessions: dict[str, dict[str, Any]] = {}
         self._transcript_cache: dict[str, Any] = {"at": 0.0, "items": []}
         self._file_parse_cache: dict[str, tuple[float, int, dict[str, Any] | None]] = {}
+        self._hook_sessions_cache: tuple[int, list[dict[str, Any]]] | None = None
+        self._analyzed_cache: dict[str, tuple[float, dict[str, Any]]] = {}
         self._listeners: list[Callable[[dict[str, Any]], None]] = []
         self.reload()
 
@@ -685,6 +687,8 @@ class BackchannelStore:
 
     def reload(self) -> None:
         self.live_hook_events = _read_json_lines(self.events_file)
+        self._hook_sessions_cache = None
+        self._analyzed_cache.clear()
 
     def scan_claude_transcripts(self, force: bool = False) -> list[dict[str, Any]]:
         now = time.time()
@@ -747,6 +751,8 @@ class BackchannelStore:
 
     def record_hook_event(self, event: dict[str, Any]) -> None:
         self.live_hook_events.append(event)
+        self._hook_sessions_cache = None
+        self._analyzed_cache.clear()
         try:
             self.data_dir.mkdir(parents=True, exist_ok=True)
             with self.events_file.open("a", encoding="utf-8") as fh:
@@ -757,10 +763,20 @@ class BackchannelStore:
 
     def upsert_simulated_session(self, raw_session: dict[str, Any]) -> None:
         self.simulated_sessions[raw_session["id"]] = raw_session
+        self._analyzed_cache.clear()
         self._emit_update({"type": "simulation", "sessionId": raw_session["id"]})
 
     def get_sessions(self, mode: str = "auto") -> dict[str, Any]:
-        hook_sessions = build_sessions_from_hook_events(self.live_hook_events)
+        now = time.time()
+        cached_res = self._analyzed_cache.get(mode)
+        if cached_res is not None and (now - cached_res[0]) < 5.0:
+            return cached_res[1]
+        ev_count = len(self.live_hook_events)
+        if self._hook_sessions_cache is not None and self._hook_sessions_cache[0] == ev_count:
+            hook_sessions = self._hook_sessions_cache[1]
+        else:
+            hook_sessions = build_sessions_from_hook_events(self.live_hook_events)
+            self._hook_sessions_cache = (ev_count, hook_sessions)
         transcript_sessions = [] if self.force_demo else self.scan_claude_transcripts()
         real_sessions = hook_sessions + transcript_sessions
         sim_sessions = list(self.simulated_sessions.values())
@@ -779,7 +795,15 @@ class BackchannelStore:
             chosen = sim_sessions + demo_sessions
             active_source = "demo"
 
-        analyzed = [analyze_session(s) for s in chosen]
+        chosen.sort(
+            key=lambda s: (
+                1 if s.get("isLive") else 0,
+                1 if len(s.get("agents") or []) > 1 else 0,
+                _parse_iso_ms(s.get("startedAt")),
+            ),
+            reverse=True,
+        )
+        analyzed = [analyze_session(s) for s in chosen[:16]]
         analyzed.sort(
             key=lambda s: (
                 1 if s["isLive"] else 0,
@@ -789,7 +813,7 @@ class BackchannelStore:
             reverse=True,
         )
 
-        return {
+        result = {
             "activeSource": active_source,
             "counts": {
                 "live": len(real_sessions),
@@ -799,6 +823,8 @@ class BackchannelStore:
             },
             "sessions": analyzed,
         }
+        self._analyzed_cache[mode] = (now, result)
+        return result
 
     def get_diagnostics(self) -> dict[str, Any]:
         transcripts = [] if self.force_demo else self.scan_claude_transcripts()

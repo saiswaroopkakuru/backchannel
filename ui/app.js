@@ -313,7 +313,7 @@ Test Files  1 failed | 7 passed (8)`;
         const el = document.getElementById('sidebarRouteValue');
         if (el) el.textContent = `${v} · ${state.data?.omniroute?.online ? 'up' : 'off'}`;
         const ovVal = document.getElementById('overviewRouteValue');
-        if (ovVal) ovVal.textContent = v;
+        if (ovVal) ovVal.textContent = `${v} · ${state.data?.omniroute?.online ? 'UP' : 'DOWN'}`;
         showToast(`Proxy route switched to: ${v}`);
       } else if (k === 'graphAssist') {
         const ovVal = document.getElementById('overviewGraphValue');
@@ -416,17 +416,17 @@ Test Files  1 failed | 7 passed (8)`;
       <section class="kpis" aria-label="Session communication metrics">
         <div class="kpi lead">
           <div class="kpi-label">Signal ratio</div>
-          <div class="kpi-value">${s.signalPct.toFixed(1)}<small>%</small></div>
+          <div class="kpi-value" data-count-to="${s.signalPct.toFixed(1)}" data-count-fmt="pct">${s.signalPct.toFixed(1)}<small>%</small></div>
           <div class="kpi-sub"><span class="${s.avgFillerPct >= 15 ? 'warn' : 'pos'}">${s.avgFillerPct.toFixed(1)}% filler</span> across ${fmtInt(s.agentTurns)} agent turns</div>
         </div>
         <div class="kpi">
           <div class="kpi-label">Inter-agent messages</div>
-          <div class="kpi-value">${fmtInt(s.interAgentMessages)}</div>
+          <div class="kpi-value" data-count-to="${s.interAgentMessages}" data-count-fmt="int">${fmtInt(s.interAgentMessages)}</div>
           <div class="kpi-sub">${fmtInt(s.agentCount)} agents · ${fmtInt(sess.edges.length)} active channels</div>
         </div>
         <div class="kpi">
           <div class="kpi-label">Chatter tax</div>
-          <div class="kpi-value">${fmtMoney(s.chatterTaxUsd)}</div>
+          <div class="kpi-value" data-count-to="${s.chatterTaxUsd.toFixed(2)}" data-count-fmt="usd">${fmtMoney(s.chatterTaxUsd)}</div>
           <div class="kpi-sub">of ${fmtMoney(s.totalCostUsd)} total · ${fmtCompact(s.totalFillerTokens)} filler tok</div>
         </div>
         <div class="kpi">
@@ -436,47 +436,64 @@ Test Files  1 failed | 7 passed (8)`;
         </div>
       </section>
 
-      <section class="panel" style="padding:14px 18px;margin-bottom:16px" aria-label="Unified 6-in-1 + OmniRoute Control Center">
-        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px">
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-            <span style="font-weight:600;font-size:13px;letter-spacing:0.04em;text-transform:uppercase;color:var(--text)">Unified Control Center</span>
-            <span style="font-size:11px;padding:2px 8px;background:rgba(63,192,122,0.16);color:var(--accent);border:1px solid rgba(63,192,122,0.4);border-radius:999px;font-weight:600">6 Engines + OmniRoute</span>
-            <span id="overviewOmniStatusPill" class="pill ${omni.online ? 'pos' : 'warn'}" style="font-size:11px">OmniRoute ${omni.online ? `connected${omni.latencyMs != null ? ` · ${omni.latencyMs}ms` : ''}` : 'offline'}</span>
+      <section class="console-shell" aria-label="Live routing pipeline and 6-in-1 engine console">
+        <div class="pipeline-bar">
+          <div class="pipeline-flow" aria-label="Live traffic path">
+            <div class="pipe-node active" title="Claude Code prompt policy footprint">
+              <span class="beacon live"></span>
+              <span class="pipe-node-title">Claude</span>
+              <span class="pipe-node-sub" id="policyFootprintBadge">~${esc(state.data?.policy?.estimatedTokens || 259)} tok</span>
+            </div>
+            <span class="pipe-wire ${px.running ? 'live' : ''}" aria-hidden="true"></span>
+            <div class="pipe-node ${px.running ? 'active' : 'muted'}" title="Backchannel Headroom proxy on :${esc(px.port)} (${esc(cfg.compression || 'on')})">
+              <span class="beacon ${px.running ? 'live' : 'warn'}"></span>
+              <span class="pipe-node-title">:${esc(px.port)}</span>
+              <span class="pipe-node-sub">${fmtCompact(h.compressor.savedTokens)} cut</span>
+            </div>
+            <span class="pipe-wire wire-2 ${px.running && (routeMode !== 'omni' || omni.online) ? 'live' : ''}" aria-hidden="true"></span>
+            <div class="pipe-fork">
+              <div class="pipe-node ${routeMode !== 'omni' && px.running ? 'active' : 'muted'}" title="Primary upstream: ${esc(px.upstream || 'https://api.anthropic.com')}">
+                <span class="beacon ${routeMode !== 'omni' && px.running ? 'live' : ''}"></span>
+                <span class="pipe-node-title">Primary</span>
+                <span class="pipe-node-sub">${esc((px.upstream || 'anthropic').replace(/^https?:\/\/(127\.0\.0\.1|localhost)/, '').replace(/^https?:\/\//, ''))}</span>
+              </div>
+              <div class="pipe-node ${omni.online ? 'active' : 'muted'}" id="overviewOmniStatusPill" title="OmniRoute: ${esc(omni.url)} (${esc(omni.model || 'unconfigured')})">
+                <span class="beacon ${omni.online ? 'live' : 'warn'}"></span>
+                <span class="pipe-node-title">OmniRoute</span>
+                <span class="pipe-node-sub">${omni.online ? `${omni.latencyMs != null ? `${omni.latencyMs}ms · ` : ''}${esc((omni.model || ':20128').replace(/^[^/]+\//, ''))}` : 'offline'}</span>
+              </div>
+            </div>
           </div>
-          <div style="display:flex;align-items:center;gap:12px">
-            <span style="font-size:12px;color:var(--muted);font-family:var(--mono)">SessionStart: <strong id="policyFootprintBadge" style="color:var(--text)">~${esc(state.data?.policy?.estimatedTokens || 259)} tok</strong></span>
-            <button type="button" class="btn text-link" id="openModesBtn" style="font-size:12px">Advanced settings →</button>
+
+          <div class="pipeline-actions">
+            <button type="button" class="btn sm" id="overviewTestOmniBtn" title="Test live :4243/omni -> :20128 route (Shortcut: T)">Test route</button>
+            ${omni.online ? '' : '<button type="button" class="btn sm primary" id="overviewWakeOmniBtn">Start OmniRoute</button>'}
+            <a class="btn sm" href="${esc(omni.url)}" target="_blank" rel="noopener">OmniRoute ↗</a>
+            <button type="button" class="btn text-link" id="openModesBtn">All settings →</button>
           </div>
         </div>
 
-        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));gap:12px">
-          <!-- 1. OmniRoute Gateway (Live) -->
-          <div style="background:var(--surface);border:1px solid ${omni.online ? 'rgba(63,192,122,0.45)' : 'var(--border)'};border-radius:6px;padding:10px 12px;display:flex;flex-direction:column;gap:8px">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-              <span style="font-size:12px;font-weight:600;color:var(--text)">OmniRoute Gateway</span>
-              <span id="overviewRouteValue" style="font-size:11px;color:${omni.online ? 'var(--accent)' : 'var(--warning)'};font-family:var(--mono);font-weight:600">${esc(routeMode)} · ${omni.online ? 'UP' : 'DOWN'}</span>
+        <div class="control-matrix">
+          <div class="matrix-cell is-featured">
+            <div class="matrix-head">
+              <span class="matrix-name"><span class="beacon ${omni.online ? 'live' : 'warn'}"></span>OmniRoute route</span>
+              <span id="overviewRouteValue" class="matrix-val ${omni.online ? '' : 'warn'}">${esc(routeMode)} · ${omni.online ? 'UP' : 'DOWN'}</span>
             </div>
             <div class="segmented full-width" role="group" aria-label="Proxy route mode">
               <button type="button" data-cfg-key="proxyRoute" data-cfg-val="auto" aria-pressed="${String(routeMode === 'auto')}">auto</button>
               <button type="button" data-cfg-key="proxyRoute" data-cfg-val="primary" aria-pressed="${String(routeMode === 'primary')}">primary</button>
               <button type="button" data-cfg-key="proxyRoute" data-cfg-val="omni" aria-pressed="${String(routeMode === 'omni')}">omni</button>
             </div>
-            <div style="font-size:11px;color:var(--faint);line-height:1.35;font-family:var(--mono)">
-              ${esc(omni.proxyUrl)} → ${esc(omni.url)}<br/>
-              Model: <span style="color:var(--text)">${esc(omni.model || 'not set')}</span>${omni.modelCount ? ` (${omni.modelCount} live)` : ''}
-            </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto">
-              <button type="button" class="btn" id="overviewTestOmniBtn" style="font-size:11px;padding:4px 8px">Test route</button>
-              ${omni.online ? '' : '<button type="button" class="btn primary" id="overviewWakeOmniBtn" style="font-size:11px;padding:4px 8px">Start OmniRoute</button>'}
-              <a class="btn" href="${esc(omni.url)}" target="_blank" rel="noopener" style="font-size:11px;padding:4px 8px;text-decoration:none">Open :20128 ↗</a>
+            <div class="matrix-foot">
+              <span class="mono">${esc(omni.model || omni.url)}</span>
+              <span>${omni.modelCount ? `${omni.modelCount} models` : `${fmtInt(omni.requestsProxied || 0)} req`}</span>
             </div>
           </div>
 
-          <!-- 2. Ponytail Minimalism -->
-          <div style="background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:10px 12px;display:flex;flex-direction:column;gap:8px">
-            <div style="display:flex;justify-content:space-between;align-items:center">
-              <span style="font-size:12px;font-weight:600;color:var(--text)">Ponytail Minimalism</span>
-              <span id="overviewMinimalismValue" style="font-size:11px;color:var(--accent);font-family:var(--mono);font-weight:600">${esc(cfg.minimalism || 'full')}</span>
+          <div class="matrix-cell">
+            <div class="matrix-head">
+              <span class="matrix-name"><span class="beacon ${cfg.minimalism !== 'off' ? 'live' : ''}"></span>Ponytail minimalism</span>
+              <span id="overviewMinimalismValue" class="matrix-val">${esc(cfg.minimalism || 'full')}</span>
             </div>
             <div class="segmented full-width" role="group" aria-label="Ponytail minimalism mode">
               <button type="button" data-cfg-key="minimalism" data-cfg-val="off" aria-pressed="${String(cfg.minimalism === 'off')}">off</button>
@@ -484,16 +501,15 @@ Test Files  1 failed | 7 passed (8)`;
               <button type="button" data-cfg-key="minimalism" data-cfg-val="full" aria-pressed="${String(cfg.minimalism === 'full')}">full</button>
               <button type="button" data-cfg-key="minimalism" data-cfg-val="ultra" aria-pressed="${String(cfg.minimalism === 'ultra')}">ultra</button>
             </div>
-            <div style="font-size:11px;color:var(--faint);line-height:1.35">
-              ${cfg.minimalism === 'off' ? 'Off — normal Claude code output' : cfg.minimalism === 'lite' ? 'Lite — reuse code & stdlib before new deps' : cfg.minimalism === 'full' ? 'Full — 7-step YAGNI decision ladder' : 'Ultra — challenge code existence before edit'}
+            <div class="matrix-foot">
+              <span>${cfg.minimalism === 'off' ? 'Normal code generation' : cfg.minimalism === 'lite' ? 'Reuse codebase & stdlib first' : cfg.minimalism === 'full' ? '7-step YAGNI ladder active' : 'Challenge code before edits'}</span>
             </div>
           </div>
 
-          <!-- 3. Caveman Voice -->
-          <div style="background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:10px 12px;display:flex;flex-direction:column;gap:8px">
-            <div style="display:flex;justify-content:space-between;align-items:center">
-              <span style="font-size:12px;font-weight:600;color:var(--text)">Caveman Voice</span>
-              <span id="overviewVoiceValue" style="font-size:11px;color:var(--accent);font-family:var(--mono);font-weight:600">${esc(cfg.voice || 'terse')}</span>
+          <div class="matrix-cell">
+            <div class="matrix-head">
+              <span class="matrix-name"><span class="beacon ${cfg.voice !== 'off' ? 'live' : ''}"></span>Caveman voice</span>
+              <span id="overviewVoiceValue" class="matrix-val">${esc(cfg.voice || 'terse')}</span>
             </div>
             <div class="segmented full-width" role="group" aria-label="Caveman voice mode">
               <button type="button" data-cfg-key="voice" data-cfg-val="off" aria-pressed="${String(cfg.voice === 'off')}">off</button>
@@ -501,57 +517,54 @@ Test Files  1 failed | 7 passed (8)`;
               <button type="button" data-cfg-key="voice" data-cfg-val="ultra" aria-pressed="${String(cfg.voice === 'ultra')}">ultra</button>
               <button type="button" data-cfg-key="voice" data-cfg-val="megacave" aria-pressed="${String(cfg.voice === 'megacave')}">mega</button>
             </div>
-            <div style="font-size:11px;color:var(--faint);line-height:1.35">
-              ${cfg.voice === 'off' ? 'Off — verbose conversational replies' : cfg.voice === 'terse' ? 'Terse — direct answers, no pleasantries' : cfg.voice === 'ultra' ? 'Ultra — maximum brevity fragments, drop articles' : 'Megacave — extreme telegraphic English brevity'}
+            <div class="matrix-foot">
+              <span>${cfg.voice === 'off' ? 'Conversational replies' : cfg.voice === 'terse' ? 'Direct English, zero pleasantries' : cfg.voice === 'ultra' ? 'Compact English fragments' : 'Telegraphic English · max savings'}</span>
             </div>
           </div>
 
-          <!-- 4. Headroom Compression & Proxy -->
-          <div style="background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:10px 12px;display:flex;flex-direction:column;gap:8px">
-            <div style="display:flex;justify-content:space-between;align-items:center">
-              <span style="font-size:12px;font-weight:600;color:var(--text)">Headroom Proxy :${esc(px.port)}</span>
-              <span id="overviewCompressionValue" style="font-size:11px;color:var(--accent);font-family:var(--mono);font-weight:600">${esc(cfg.compression || 'on')} · ${px.running ? 'ON' : 'OFF'}</span>
+          <div class="matrix-cell">
+            <div class="matrix-head">
+              <span class="matrix-name"><span class="beacon ${px.running ? 'live' : 'warn'}"></span>Headroom proxy :${esc(px.port)}</span>
+              <span id="overviewCompressionValue" class="matrix-val">${esc(cfg.compression || 'on')} · ${px.running ? 'ON' : 'OFF'}</span>
             </div>
             <div class="segmented full-width" role="group" aria-label="Headroom compression mode">
               <button type="button" data-cfg-key="compression" data-cfg-val="off" aria-pressed="${String(cfg.compression === 'off')}">off</button>
               <button type="button" data-cfg-key="compression" data-cfg-val="on" aria-pressed="${String(cfg.compression === 'on')}">on</button>
               <button type="button" data-cfg-key="compression" data-cfg-val="aggressive" aria-pressed="${String(cfg.compression === 'aggressive')}">aggressive</button>
             </div>
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11px;color:var(--faint)">
-              <span>${fmtCompact(h.compressor.savedTokens)} tok saved (${h.compressor.savedPct.toFixed(0)}%)</span>
-              <button type="button" class="btn" id="overviewToggleProxyBtn" style="font-size:11px;padding:3px 8px">${px.running ? 'Stop proxy' : 'Start proxy'}</button>
+            <div class="matrix-foot">
+              <span class="mono">${fmtCompact(h.compressor.savedTokens)} tok saved (${h.compressor.savedPct.toFixed(0)}%)</span>
+              <button type="button" class="btn text-link" id="overviewToggleProxyBtn">${px.running ? 'Stop' : 'Start'}</button>
             </div>
           </div>
 
-          <!-- 5. Graphify Code Graph -->
-          <div style="background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:10px 12px;display:flex;flex-direction:column;gap:8px">
-            <div style="display:flex;justify-content:space-between;align-items:center">
-              <span style="font-size:12px;font-weight:600;color:var(--text)">Graphify Knowledge Graph</span>
-              <span id="overviewGraphValue" style="font-size:11px;color:var(--accent);font-family:var(--mono);font-weight:600">${cfg.graphAssist ? 'on' : 'off'}</span>
+          <div class="matrix-cell">
+            <div class="matrix-head">
+              <span class="matrix-name"><span class="beacon ${cfg.graphAssist ? 'live' : ''}"></span>Graphify code graph</span>
+              <span id="overviewGraphValue" class="matrix-val">${cfg.graphAssist ? 'on' : 'off'}</span>
             </div>
             <div class="segmented full-width" role="group" aria-label="Graphify toggle">
               <button type="button" data-cfg-key="graphAssist" data-cfg-val="false" aria-pressed="${String(!cfg.graphAssist)}">off</button>
               <button type="button" data-cfg-key="graphAssist" data-cfg-val="true" aria-pressed="${String(Boolean(cfg.graphAssist))}">on</button>
             </div>
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11px;color:var(--faint)">
-              <span>${graph ? `${fmtInt(graph.stats.fileCount)} files · ${fmtInt(graph.stats.symbolCount)} sym · ${graph.stats.compressionRatio}x` : 'Not indexed yet'}</span>
-              <button type="button" class="btn" id="overviewBuildGraphBtn" style="font-size:11px;padding:3px 8px">Re-index</button>
+            <div class="matrix-foot">
+              <span class="mono">${graph ? `${fmtInt(graph.stats.fileCount)} files · ${fmtInt(graph.stats.symbolCount)} sym · ${graph.stats.compressionRatio}x` : 'Not indexed yet'}</span>
+              <button type="button" class="btn text-link" id="overviewBuildGraphBtn">Re-index</button>
             </div>
           </div>
 
-          <!-- 6. Claude-Mem Cross-Session Memory -->
-          <div style="background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:10px 12px;display:flex;flex-direction:column;gap:8px">
-            <div style="display:flex;justify-content:space-between;align-items:center">
-              <span style="font-size:12px;font-weight:600;color:var(--text)">Claude-Mem Memory</span>
-              <span id="overviewMemoryValue" style="font-size:11px;color:var(--accent);font-family:var(--mono);font-weight:600">${cfg.memoryAssist ? 'on' : 'off'} · ${fmtInt(memCount)}</span>
+          <div class="matrix-cell">
+            <div class="matrix-head">
+              <span class="matrix-name"><span class="beacon ${cfg.memoryAssist ? 'live' : ''}"></span>Claude-Mem memory</span>
+              <span id="overviewMemoryValue" class="matrix-val">${cfg.memoryAssist ? 'on' : 'off'} · ${fmtInt(memCount)}</span>
             </div>
             <div class="segmented full-width" role="group" aria-label="Claude-Mem toggle">
               <button type="button" data-cfg-key="memoryAssist" data-cfg-val="false" aria-pressed="${String(!cfg.memoryAssist)}">off</button>
               <button type="button" data-cfg-key="memoryAssist" data-cfg-val="true" aria-pressed="${String(Boolean(cfg.memoryAssist))}">on</button>
             </div>
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11px;color:var(--faint)">
+            <div class="matrix-foot">
               <span>Auto-recall &amp; SessionEnd summaries</span>
-              <button type="button" class="btn" id="overviewSummarizeMemBtn" style="font-size:11px;padding:3px 8px">Summarize</button>
+              <button type="button" class="btn text-link" id="overviewSummarizeMemBtn">Summarize</button>
             </div>
           </div>
         </div>
@@ -622,7 +635,7 @@ Test Files  1 failed | 7 passed (8)`;
         </article>
       </section>
 
-      <section class="grid">
+      <section class="grid top">
         <article class="panel span-6">
           <div class="panel-head">
             <h2>Output &amp; filler by agent</h2>
@@ -651,6 +664,10 @@ Test Files  1 failed | 7 passed (8)`;
                 </div>`;
             }).join('')}
           </div>
+          <div class="panel-foot" style="margin-top:14px">
+            <span>${fmtInt(sess.agents.length)} agents · ${s.signalPct.toFixed(1)}% technical payload</span>
+            <span class="mono">${fmtCompact(s.totalFillerTokens)} filler tok</span>
+          </div>
         </article>
 
         <article class="panel span-6">
@@ -662,17 +679,17 @@ Test Files  1 failed | 7 passed (8)`;
         </article>
       </section>
 
-      <section class="grid" aria-label="Headroom, OmniRoute, Graphify, and Claude-Mem live summary">
+      <section class="grid top" aria-label="Headroom, OmniRoute, Graphify, and Claude-Mem live summary">
         <article class="panel span-6">
           <div class="panel-head">
             <h2>Proxy, OmniRoute &amp; usage budgets</h2>
             <button type="button" class="btn text-link" id="openHeadroomBtn">Open Headroom →</button>
           </div>
           <div class="kv-list" style="margin-bottom:12px">
-            <div class="kv-row"><span class="kv-key">Primary route</span><span class="kv-val mono">${esc(px.url)} → ${esc(px.upstream || 'https://api.anthropic.com')}</span></div>
-            <div class="kv-row"><span class="kv-key">OmniRoute route</span><span class="kv-val mono">${esc(omni.proxyUrl)} → ${esc(omni.url)} (${fmtInt(omni.requestsProxied || 0)} req · ${omni.online ? 'UP' : 'DOWN'})</span></div>
-            <div class="kv-row"><span class="kv-key">Active OmniRoute model</span><span class="kv-val mono">${esc(omni.model || 'not configured')}${omni.models?.length ? ` · ${omni.models.length} available` : ''}</span></div>
-            <div class="kv-row"><span class="kv-key">Prompt cache &amp; Headroom</span><span class="kv-val mono">${h.cache.cacheHitPct}% cache hit (~${fmtMoney(h.cache.estCacheSavingsUsd)}) · ${fmtCompact(h.compressor.savedTokens)} tok cut</span></div>
+            <div class="kv-row"><span class="kv-key">Primary route</span><span class="kv-val mono" title="${esc(px.url)} -> ${esc(px.upstream || 'https://api.anthropic.com')}">:${esc(px.port)} → ${esc((px.upstream || 'anthropic').replace(/^https?:\/\/(127\.0\.0\.1|localhost)/, ''))}</span></div>
+            <div class="kv-row"><span class="kv-key">OmniRoute route</span><span class="kv-val mono" title="${esc(omni.proxyUrl)} -> ${esc(omni.url)}">:${esc(px.port)}/omni → ${esc((omni.url || ':20128').replace(/^https?:\/\/(127\.0\.0\.1|localhost)/, ''))} · ${fmtInt(omni.requestsProxied || 0)} req · ${omni.online ? 'UP' : 'DOWN'}</span></div>
+            <div class="kv-row"><span class="kv-key">Active model</span><span class="kv-val mono">${esc(omni.model || 'not configured')}${omni.models?.length ? ` (${omni.models.length})` : ''}</span></div>
+            <div class="kv-row"><span class="kv-key">Cache &amp; Headroom</span><span class="kv-val mono">${h.cache.cacheHitPct}% hit (~${fmtMoney(h.cache.estCacheSavingsUsd)}) · ${fmtCompact(h.compressor.savedTokens)} cut</span></div>
           </div>
           <div class="progress-row">
             <div class="progress-head">
@@ -700,7 +717,7 @@ Test Files  1 failed | 7 passed (8)`;
           </div>
           <div class="kpi-label" style="margin-bottom:6px">Top codebase hubs (${graph ? `${fmtInt(graph.stats.fileCount)} files · ${graph.stats.compressionRatio}x compression` : 'unindexed'})</div>
           <div class="kv-list" style="margin-bottom:14px">
-            ${(graph?.hubs || []).slice(0, 4).map((hub) => `
+            ${(graph?.hubs || []).slice(0, 3).map((hub) => `
               <div class="kv-row">
                 <span class="kv-key mono">${esc(hub.id)}</span>
                 <span class="kv-val mono">rank ${esc(hub.rank)} · in:${hub.inDegree} out:${hub.outDegree}</span>
@@ -708,9 +725,9 @@ Test Files  1 failed | 7 passed (8)`;
           </div>
           <div class="kpi-label" style="margin-bottom:6px">Recent Claude-Mem observations (${fmtInt(memCount)} stored)</div>
           <div class="kv-list">
-            ${(memData.items || []).slice(0, 4).map((m) => `
+            ${(memData.items || []).slice(0, 3).map((m) => `
               <div class="kv-row">
-                <span class="kv-key"><span class="pill" style="margin-right:6px">${esc(m.kind)}</span>${esc(m.title)}</span>
+                <span class="kv-key" title="${esc(m.title)}"><span class="pill" style="margin-right:6px">${esc(m.kind)}</span>${esc(m.title)}</span>
                 <span class="kv-val mono">${esc(m.project)}</span>
               </div>`).join('') || '<div class="empty-state" style="padding:10px">No memories saved yet.</div>'}
           </div>
@@ -725,8 +742,10 @@ Test Files  1 failed | 7 passed (8)`;
     root.querySelector('#openMemBtn')?.addEventListener('click', () => setView('memory'));
     root.querySelector('#overviewTestOmniBtn')?.addEventListener('click', async (ev) => {
       const btn = ev.currentTarget;
+      const pipeBar = root.querySelector('.pipeline-bar');
       btn.disabled = true;
       btn.textContent = 'Testing…';
+      pipeBar?.classList.add('is-probing');
       try {
         const res = await fetch('/api/omniroute/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
         const json = await res.json();
@@ -738,6 +757,7 @@ Test Files  1 failed | 7 passed (8)`;
       } finally {
         btn.disabled = false;
         btn.textContent = 'Test route';
+        setTimeout(() => pipeBar?.classList.remove('is-probing'), 450);
       }
     });
     root.querySelector('#overviewWakeOmniBtn')?.addEventListener('click', async (ev) => {
@@ -819,6 +839,7 @@ Test Files  1 failed | 7 passed (8)`;
       }));
       window.BackchannelCharts.renderTurnVerbosity(chartHost, points, {
         height: 220,
+        animate: Boolean(state._animateChart),
         onSelect: (pt) => { if (pt) { state.selectedMessageId = pt.id; setView('transcript'); } }
       });
     }
@@ -1027,7 +1048,7 @@ Test Files  1 failed | 7 passed (8)`;
         </div>
       </article>
 
-      <section class="grid">
+      <section class="grid top">
         <article class="panel span-6">
           <div class="panel-head">
             <h2>Top repeated ceremony phrases</h2>
@@ -1138,7 +1159,7 @@ Follow the 7-step Ponytail ladder before adding code.</pre>
         </div>
       </section>
 
-      <section class="grid">
+      <section class="grid top">
         <article class="panel span-6">
           <div class="panel-head">
             <h2>In-flight API proxy &amp; usage windows</h2>
@@ -1636,7 +1657,7 @@ ANTHROPIC_BASE_URL=${esc(px.omniUrl || `${px.url}/omni`)} claude</pre>
 
       ${state.statusMessage ? `<div class="panel" style="padding:12px 16px;border-color:var(--accent)"><span style="color:var(--positive)">${esc(state.statusMessage)}</span></div>` : ''}
 
-      <section class="grid">
+      <section class="grid top">
         <article class="panel span-6">
           <div class="panel-head">
             <h2>Unified 6-in-1 engine controls</h2>
@@ -1832,10 +1853,40 @@ ANTHROPIC_BASE_URL=${esc(px.omniUrl || `${px.url}/omni`)} claude</pre>
     }
   }
 
+  let lastAnimatedKey = null;
+
+  function animateKpiCounters(root) {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    root.querySelectorAll('[data-count-to]').forEach((el) => {
+      const target = Number(el.dataset.countTo);
+      const fmt = el.dataset.countFmt;
+      if (!Number.isFinite(target) || target === 0) return;
+      const duration = 560;
+      const start = performance.now();
+      function step(now) {
+        const t = Math.min(1, (now - start) / duration);
+        const eased = 1 - Math.pow(1 - t, 3);
+        const cur = target * eased;
+        if (fmt === 'pct') {
+          el.innerHTML = `${cur.toFixed(1)}<small>%</small>`;
+        } else if (fmt === 'usd') {
+          el.textContent = fmtMoney(cur);
+        } else {
+          el.textContent = fmtInt(Math.round(cur));
+        }
+        if (t < 1) requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    });
+  }
+
   function render() {
     updateSidebar();
     const root = document.getElementById('viewRoot');
     const sess = activeSession();
+    const animKey = `${state.view}:${sess?.id || 'none'}:${state.mode}`;
+    const shouldAnimate = animKey !== lastAnimatedKey;
+    state._animateChart = shouldAnimate;
     switch (state.view) {
       case 'transcript': renderTranscript(root, sess); break;
       case 'audit': renderAudit(root, sess); break;
@@ -1846,6 +1897,13 @@ ANTHROPIC_BASE_URL=${esc(px.omniUrl || `${px.url}/omni`)} claude</pre>
       case 'card': renderCardView(root, sess); break;
       case 'overview':
       default: renderOverview(root, sess); break;
+    }
+    if (shouldAnimate && root) {
+      lastAnimatedKey = animKey;
+      root.classList.remove('view-enter');
+      void root.offsetWidth;
+      root.classList.add('view-enter');
+      animateKpiCounters(root);
     }
   }
 
@@ -1916,6 +1974,33 @@ ANTHROPIC_BASE_URL=${esc(px.omniUrl || `${px.url}/omni`)} claude</pre>
     }
     patchConfig({ [key]: val });
   });
+
+  document.addEventListener('keydown', (ev) => {
+    if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    const tag = (ev.target?.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || ev.target?.isContentEditable) return;
+    const idx = Number(ev.key) - 1;
+    if (idx >= 0 && idx < VALID_VIEWS.length && ev.key >= '1' && ev.key <= '8') {
+      setView(VALID_VIEWS[idx]);
+    } else if (ev.key === 't' || ev.key === 'T') {
+      document.getElementById('overviewTestOmniBtn')?.click();
+    }
+  });
+
+  // Interactive 60fps cursor-tracking spotlight across cards, KPIs, and console matrix cells
+  let spotRaf = 0;
+  document.getElementById('viewRoot')?.addEventListener('pointermove', (ev) => {
+    const target = ev.target.closest('.matrix-cell, .kpi, .panel');
+    if (!target || spotRaf) return;
+    const clientX = ev.clientX;
+    const clientY = ev.clientY;
+    spotRaf = requestAnimationFrame(() => {
+      spotRaf = 0;
+      const rect = target.getBoundingClientRect();
+      target.style.setProperty('--mx', `${(clientX - rect.left).toFixed(1)}px`);
+      target.style.setProperty('--my', `${(clientY - rect.top).toFixed(1)}px`);
+    });
+  }, { passive: true });
 
   fetch(`/api/state?mode=${encodeURIComponent(state.mode)}`)
     .then((r) => r.json())

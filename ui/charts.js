@@ -130,31 +130,48 @@ window.BackchannelCharts = (() => {
       const x = xAt(i) - colW / 2;
       const y = yAt(p.fillerTokens);
       const h = Math.max(1, padTop + plotH - y);
-      el('rect', {
+      const bar = el('rect', {
         x,
         y,
         width: colW,
         height: h,
         fill: warn,
-        opacity: 0.45
+        opacity: 0.45,
+        class: options.animate ? 'chart-filler-bar' : null
       }, svg);
+      if (options.animate) {
+        bar.style.animationDelay = `${Math.min(i * 28, 360)}ms`;
+      }
     });
 
-    // Straight-segment output token line (no smoothing, no gradient fill)
+    // Straight-segment output token line with live stroke-draw reveal
     if (points.length === 1) {
       el('circle', { cx: xAt(0), cy: yAt(points[0].outputTokens), r: 3.5, fill: accent }, svg);
     } else {
       const d = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${xAt(i).toFixed(1)},${yAt(p.outputTokens).toFixed(1)}`).join(' ');
-      el('path', {
+      const linePath = el('path', {
         d,
         fill: 'none',
         stroke: accent,
         'stroke-width': 2,
         'stroke-linejoin': 'miter'
       }, svg);
+      if (options.animate && typeof linePath.getTotalLength === 'function') {
+        try {
+          const totalLen = Math.ceil(linePath.getTotalLength());
+          linePath.style.strokeDasharray = `${totalLen}`;
+          linePath.style.strokeDashoffset = `${totalLen}`;
+          linePath.style.transition = 'stroke-dashoffset 850ms cubic-bezier(0.22, 1, 0.36, 1)';
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              linePath.style.strokeDashoffset = '0';
+            });
+          });
+        } catch {}
+      }
     }
 
-    // Spike annotation above plot
+    // Spike annotation above plot + subtle radar ring
     if (showAnnotation) {
       const p = points[peakIdx];
       const px = xAt(peakIdx);
@@ -168,6 +185,9 @@ window.BackchannelCharts = (() => {
         'stroke-width': 1,
         'stroke-dasharray': '2 2'
       }, svg);
+      const spikePulse = el('circle', { cx: px, cy: py, r: 4, fill: 'none', stroke: warn, 'stroke-width': 1.2, opacity: 0.7 }, svg);
+      el('animate', { attributeName: 'r', from: '4', to: '13', dur: '2.2s', repeatCount: 'indefinite' }, spikePulse);
+      el('animate', { attributeName: 'opacity', from: '0.75', to: '0', dur: '2.2s', repeatCount: 'indefinite' }, spikePulse);
       el('circle', { cx: px, cy: py, r: 3.5, fill: warn }, svg);
 
       const labelText = width < 420

@@ -107,9 +107,18 @@ window.BackchannelTopology = (() => {
       }, defs);
       el('path', { d: 'M 0 1.5 L 8.5 5 L 0 8.5 z', fill: color }, m);
     };
-    addMarker('arrow-muted', '#5c5c5c');
+    addMarker('arrow-muted', '#4a5c53');
     addMarker('arrow-accent', '#3fc07a');
     addMarker('arrow-warn', '#e5a93b');
+
+    const gridPat = el('pattern', {
+      id: 'topo-dot-grid',
+      width: 22,
+      height: 22,
+      patternUnits: 'userSpaceOnUse'
+    }, defs);
+    el('circle', { cx: 1, cy: 1, r: 0.9, fill: '#222d27' }, gridPat);
+    el('rect', { x: 0, y: 0, width: w, height: h, fill: 'url(#topo-dot-grid)', opacity: 0.7 }, svg);
 
     const edgesLayer = el('g', {}, svg);
     const nodesLayer = el('g', {}, svg);
@@ -123,7 +132,9 @@ window.BackchannelTopology = (() => {
     const lastAgentMsg = [...session.messages].reverse().find((m) => m.fromAgentId !== 'user' && m.toAgentId !== 'user');
     const activeEdgeKey = lastAgentMsg ? `${lastAgentMsg.fromAgentId}->${lastAgentMsg.toAgentId}` : null;
 
+    let edgeIdx = 0;
     for (const edge of session.edges) {
+      edgeIdx += 1;
       const p1 = positions.get(edge.from);
       const p2 = positions.get(edge.to);
       if (!p1 || !p2) continue;
@@ -158,7 +169,7 @@ window.BackchannelTopology = (() => {
 
       const strokeColor = isSelected || isLiveActive
         ? '#3fc07a'
-        : (hasHighFiller ? '#e5a93b' : '#5c5c5c');
+        : (hasHighFiller ? '#e5a93b' : '#4a5c53');
       const markerId = isSelected || isLiveActive
         ? 'url(#arrow-accent)'
         : (hasHighFiller ? 'url(#arrow-warn)' : 'url(#arrow-muted)');
@@ -188,6 +199,34 @@ window.BackchannelTopology = (() => {
         'marker-end': markerId
       }, g);
 
+      // Animated dashed flow overlay on active/selected channels
+      if (isSelected || isLiveActive) {
+        el('path', {
+          d: pathD,
+          fill: 'none',
+          stroke: '#86efac',
+          'stroke-width': (strokeWidth + 0.6).toFixed(2),
+          class: 'topo-edge-flow',
+          opacity: 0.72
+        }, g);
+      }
+
+      // Live travelling SVG signal packet along every visible directed edge
+      if (!dimmed) {
+        const packetDur = isSelected || isLiveActive ? '1.8s' : `${(2.8 + (edgeIdx % 4) * 0.45).toFixed(2)}s`;
+        const packet = el('circle', {
+          r: isSelected || isLiveActive ? 3.2 : 2.1,
+          fill: hasHighFiller ? '#e5a93b' : (isSelected || isLiveActive ? '#86efac' : '#3fc07a'),
+          opacity: isSelected || isLiveActive ? 0.95 : 0.72
+        }, g);
+        el('animateMotion', {
+          dur: packetDur,
+          repeatCount: 'indefinite',
+          begin: `${((edgeIdx * 0.37) % 2.1).toFixed(2)}s`,
+          path: pathD
+        }, packet);
+      }
+
       // Edge label pill at curve midpoint
       const lx = curveOffset === 0 ? (sx + ex) / 2 : 0.25 * sx + 0.5 * mx + 0.25 * ex;
       const ly = curveOffset === 0 ? (sy + ey) / 2 : 0.25 * sy + 0.5 * my + 0.25 * ey;
@@ -198,8 +237,8 @@ window.BackchannelTopology = (() => {
         width: 22,
         height: 18,
         rx: 4,
-        fill: '#111111',
-        stroke: isSelected || isLiveActive ? '#3fc07a' : '#2b2b2b',
+        fill: '#0c100e',
+        stroke: isSelected || isLiveActive ? '#3fc07a' : '#1e2722',
         'stroke-width': 1
       }, g);
       const t = el('text', {
@@ -240,6 +279,36 @@ window.BackchannelTopology = (() => {
       }, nodesLayer);
 
       const rNode = dense ? 18 : 23;
+      const isLead = agent.id === 'lead' || agent.role === 'orchestrator' || agent.spawnDepth === 0;
+      const inner = el('g', { class: 'topo-node-inner' }, g);
+
+      // Expanding live radar ring on Lead or currently speaking node
+      if ((isLead || isSpeaking || isSelected) && !dimmed) {
+        const radar = el('circle', {
+          cx: 0,
+          cy: 0,
+          r: rNode + 2,
+          fill: 'none',
+          stroke: '#3fc07a',
+          'stroke-width': 1.25,
+          opacity: 0.7
+        }, inner);
+        el('animate', {
+          attributeName: 'r',
+          from: String(rNode + 2),
+          to: String(rNode + 17),
+          dur: isSpeaking ? '1.6s' : '2.8s',
+          repeatCount: 'indefinite'
+        }, radar);
+        el('animate', {
+          attributeName: 'opacity',
+          from: '0.68',
+          to: '0',
+          dur: isSpeaking ? '1.6s' : '2.8s',
+          repeatCount: 'indefinite'
+        }, radar);
+      }
+
       // Outer ring when speaking or selected
       if (isSelected || isSpeaking) {
         el('circle', {
@@ -249,13 +318,12 @@ window.BackchannelTopology = (() => {
           fill: 'none',
           stroke: '#3fc07a',
           'stroke-width': 1.5
-        }, g);
+        }, inner);
       }
 
-      // Main node circle: neutral graphite by default, accent on Lead/active, warning on high-filler agents
-      const isLead = agent.id === 'lead' || agent.role === 'orchestrator' || agent.spawnDepth === 0;
-      const nodeFill = isChatty ? '#292213' : (isLead || isSelected ? '#14261c' : '#181818');
-      const nodeStroke = isChatty ? '#e5a93b' : (isSelected || isLead ? '#3fc07a' : '#3a3a3a');
+      // Main node circle: obsidian-emerald on Lead/active, amber on high-filler agents
+      const nodeFill = isChatty ? '#261f12' : (isLead || isSelected ? '#12261b' : '#131916');
+      const nodeStroke = isChatty ? '#e5a93b' : (isSelected || isLead ? '#3fc07a' : '#2a3630');
 
       el('circle', {
         cx: 0,
@@ -264,7 +332,7 @@ window.BackchannelTopology = (() => {
         fill: nodeFill,
         stroke: nodeStroke,
         'stroke-width': isSelected || isChatty || isLead ? 1.5 : 1
-      }, g);
+      }, inner);
 
       const ini = el('text', {
         x: 0,
@@ -273,12 +341,12 @@ window.BackchannelTopology = (() => {
         'font-size': dense ? 11 : 12,
         'font-weight': 600,
         fill: '#ffffff'
-      }, g);
+      }, inner);
       ini.textContent = initials(agent.name);
 
       // Speaking indicator dot
       if (isSpeaking) {
-        el('circle', { cx: rNode - 5, cy: -(rNode - 6), r: 4.5, fill: '#3fc07a', stroke: '#111111', 'stroke-width': 1.5 }, g);
+        el('circle', { cx: rNode - 5, cy: -(rNode - 6), r: 4.5, fill: '#3fc07a', stroke: '#0c100e', 'stroke-width': 1.5 }, inner);
       }
 
       // Place top-row node labels ABOVE the circle so vertical/diagonal edges never cross labels

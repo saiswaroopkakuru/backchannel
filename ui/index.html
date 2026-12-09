@@ -6,7 +6,7 @@
   <title>backchannel — Unified 6-in-1 + OmniRoute Dashboard</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/app.css" />
 </head>
 <body>
@@ -20,7 +20,7 @@
     <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
       <div class="brand">
         <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="0.5" y="0.5" width="23" height="23" rx="5" fill="#111111" stroke="#242424" />
+          <rect x="0.5" y="0.5" width="23" height="23" rx="5" fill="#0c100e" stroke="#1e2722" />
           <path d="M5 9.5 H14.5 M14.5 9.5 L11.5 6.5 M14.5 9.5 L11.5 12.5" stroke="#3fc07a" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none" />
           <path d="M19 15.5 H9.5 M9.5 15.5 L12.5 12.5 M9.5 15.5 L12.5 18.5" stroke="#ffffff" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none" />
         </svg>
@@ -37,9 +37,9 @@
       </div>
 
       <div class="scope-box" id="sidebarModeBox" aria-label="Quick mode selector">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;">
-          <span class="scope-label" style="text-transform:uppercase;font-size:10px;font-weight:600;letter-spacing:0.04em;">Ponytail</span>
-          <span id="sidebarMinimalismValue" style="font-size:11px;color:var(--accent);font-family:var(--mono);font-weight:600;">full</span>
+        <div class="sb-mode-head">
+          <span class="scope-label">Ponytail</span>
+          <span id="sidebarMinimalismValue" class="sb-mode-val">full</span>
         </div>
         <div class="segmented full-width" role="group" aria-label="Ponytail minimalism mode">
           <button type="button" data-cfg-key="minimalism" data-cfg-val="off">off</button>
@@ -48,9 +48,9 @@
           <button type="button" data-cfg-key="minimalism" data-cfg-val="ultra">ultra</button>
         </div>
 
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;margin-bottom:2px;">
-          <span class="scope-label" style="text-transform:uppercase;font-size:10px;font-weight:600;letter-spacing:0.04em;">Caveman</span>
-          <span id="sidebarVoiceValue" style="font-size:11px;color:var(--accent);font-family:var(--mono);font-weight:600;">terse</span>
+        <div class="sb-mode-head" style="margin-top:4px;">
+          <span class="scope-label">Caveman</span>
+          <span id="sidebarVoiceValue" class="sb-mode-val">terse</span>
         </div>
         <div class="segmented full-width" role="group" aria-label="Caveman voice mode">
           <button type="button" data-cfg-key="voice" data-cfg-val="off">off</button>
@@ -59,9 +59,9 @@
           <button type="button" data-cfg-key="voice" data-cfg-val="megacave">mega</button>
         </div>
 
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;margin-bottom:2px;">
-          <span class="scope-label" style="text-transform:uppercase;font-size:10px;font-weight:600;letter-spacing:0.04em;">OmniRoute</span>
-          <span id="sidebarRouteValue" style="font-size:11px;color:var(--accent);font-family:var(--mono);font-weight:600;">auto</span>
+        <div class="sb-mode-head" style="margin-top:4px;">
+          <span class="scope-label">OmniRoute</span>
+          <span id="sidebarRouteValue" class="sb-mode-val">auto</span>
         </div>
         <div class="segmented full-width" role="group" aria-label="Proxy route mode">
           <button type="button" data-cfg-key="proxyRoute" data-cfg-val="auto">auto</button>
@@ -75,15 +75,18 @@
         <button type="button" class="nav-item" data-view="overview" aria-current="page">
           <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="4" cy="8" r="2"/><circle cx="12" cy="4" r="2"/><circle cx="12" cy="12" r="2"/><path d="M5.8 7.1 L10.2 4.9 M5.8 8.9 L10.2 11.1"/></svg>
           <span>Overview</span>
+          <span class="kbd" aria-hidden="true">1</span>
         </button>
         <button type="button" class="nav-item" data-view="transcript">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5 H13.5 V10.5 H6.5 L3.5 13 V10.5 H2.5 Z"/></svg>
           <span>Transcript</span>
+          <span class="kbd" aria-hidden="true">2</span>
         </button>
         <button type="button" class="nav-item" data-view="audit">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 12 V7 M8 12 V3.5 M13 12 V5.5"/></svg>
           <span>Chatter audit</span>
           <span class="nav-count" id="auditFlagCount" hidden>0</span>
+          <span class="kbd" aria-hidden="true">3</span>
         </button>
       </nav>
 
@@ -92,26 +95,31 @@
         <button type="button" class="nav-item" data-view="headroom">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5 H13.5 M4.5 8 H11.5 M6.5 11.5 H9.5"/></svg>
           <span>Headroom</span>
+          <span class="kbd" aria-hidden="true">4</span>
         </button>
         <button type="button" class="nav-item" data-view="graphify">
           <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="3.5" r="1.8"/><circle cx="3.5" cy="11.5" r="1.8"/><circle cx="12.5" cy="11.5" r="1.8"/><path d="M7.1 5.1 L4.4 9.9 M8.9 5.1 L11.6 9.9 M5.3 11.5 H10.7"/></svg>
           <span>Graphify</span>
+          <span class="kbd" aria-hidden="true">5</span>
         </button>
         <button type="button" class="nav-item" data-view="memory">
           <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M5.5 6 H10.5 M5.5 9 H9"/></svg>
           <span>Claude-Mem</span>
+          <span class="kbd" aria-hidden="true">6</span>
         </button>
       </nav>
 
       <div class="nav-group">Suite &amp; share</div>
       <nav class="nav-list" aria-label="Plugin suite and export">
         <button type="button" class="nav-item" data-view="modes">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 5 H13.5 M2.5 11 H13.5"/><circle cx="6" cy="5" r="1.5" fill="#000"/><circle cx="10.5" cy="11" r="1.5" fill="#000"/></svg>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 5 H13.5 M2.5 11 H13.5"/><circle cx="6" cy="5" r="1.5" fill="#060807"/><circle cx="10.5" cy="11" r="1.5" fill="#060807"/></svg>
           <span>Modes &amp; CLI</span>
+          <span class="kbd" aria-hidden="true">7</span>
         </button>
         <button type="button" class="nav-item" data-view="card">
           <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M5 7 H9 M5 10 H11"/></svg>
           <span>Share card</span>
+          <span class="kbd" aria-hidden="true">8</span>
         </button>
       </nav>
 
