@@ -453,26 +453,26 @@ Test Files  1 failed | 7 passed (8)`;
         </div>
       </div>
 
-      <section class="kpis" aria-label="Session communication metrics">
+      <section class="kpis" aria-label="Session summary metrics">
         <div class="kpi lead">
-          <div class="kpi-label">Signal ratio</div>
+          <div class="kpi-label">Useful output</div>
           <div class="kpi-value" data-count-to="${s.signalPct.toFixed(1)}" data-count-fmt="pct">${s.signalPct.toFixed(1)}<small>%</small></div>
-          <div class="kpi-sub"><span class="${s.avgFillerPct >= 15 ? 'warn' : 'pos'}">${s.avgFillerPct.toFixed(1)}% filler</span> across ${fmtInt(s.agentTurns)} agent turns</div>
+          <div class="kpi-sub"><span class="${s.avgFillerPct >= 15 ? 'warn' : 'pos'}">${s.avgFillerPct.toFixed(1)}% filler</span> across ${fmtInt(s.agentTurns)} replies</div>
         </div>
         <div class="kpi">
-          <div class="kpi-label">Inter-agent messages</div>
+          <div class="kpi-label">Agent handoffs</div>
           <div class="kpi-value" data-count-to="${s.interAgentMessages}" data-count-fmt="int">${fmtInt(s.interAgentMessages)}</div>
-          <div class="kpi-sub">${fmtInt(s.agentCount)} agents · ${fmtInt(sess.edges.length)} active channels</div>
+          <div class="kpi-sub">${fmtInt(s.agentCount)} agents · ${fmtInt(sess.edges.length)} active links</div>
         </div>
         <div class="kpi">
-          <div class="kpi-label">Chatter tax</div>
+          <div class="kpi-label">Spent on filler</div>
           <div class="kpi-value" data-count-to="${s.chatterTaxUsd.toFixed(2)}" data-count-fmt="usd">${fmtMoney(s.chatterTaxUsd)}</div>
-          <div class="kpi-sub">of ${fmtMoney(s.totalCostUsd)} total · ${fmtCompact(s.totalFillerTokens)} filler tok</div>
+          <div class="kpi-sub">out of ${fmtMoney(s.totalCostUsd)} total · ${fmtCompact(s.totalFillerTokens)} filler tok</div>
         </div>
         <div class="kpi">
-          <div class="kpi-label">Agent talk time</div>
+          <div class="kpi-label">Active time</div>
           <div class="kpi-value">${esc(fmtDuration(s.durationSec))}</div>
-          <div class="kpi-sub">avg ${(s.avgLatencyMs / 1000).toFixed(1)} s/turn · ${fmtCompact(s.totalTokens)} tok</div>
+          <div class="kpi-sub">avg ${(s.avgLatencyMs / 1000).toFixed(1)}s per reply · ${fmtCompact(s.totalTokens)} tok</div>
         </div>
       </section>
 
@@ -487,8 +487,8 @@ Test Files  1 failed | 7 passed (8)`;
           <div class="ai-core-telemetry">
             <div class="ai-core-head">
               <div class="ai-core-title-wrap">
-                <span class="ai-core-title">Live AI Signal Pipeline</span>
-                <span class="ai-core-sub">6 engines · ${omni.online ? `OmniRoute ${omni.latencyMs ?? 0}ms` : 'OmniRoute offline'}</span>
+                <span class="ai-core-title">Live routing &amp; token savings</span>
+                <span class="ai-core-sub">6 tools active · ${omni.online ? `OmniRoute ${omni.latencyMs ?? 0}ms` : 'OmniRoute offline'}</span>
               </div>
               <div class="pipeline-actions">
                 <button type="button" class="btn sm" id="overviewTestOmniBtn" title="Test live :4243/omni -> :20128 route (Shortcut: T)">Test route</button>
@@ -547,7 +547,7 @@ Test Files  1 failed | 7 passed (8)`;
 
           <div class="matrix-cell">
             <div class="matrix-head">
-              <span class="matrix-name"><span class="beacon ${cfg.minimalism !== 'off' ? 'live' : ''}"></span>Ponytail minimalism</span>
+              <span class="matrix-name"><span class="beacon ${cfg.minimalism !== 'off' ? 'live' : ''}"></span>Ponytail · Code changes</span>
               <span id="overviewMinimalismValue" class="matrix-val">${esc(cfg.minimalism || 'full')}</span>
             </div>
             <div class="segmented full-width" role="group" aria-label="Ponytail minimalism mode">
@@ -557,13 +557,13 @@ Test Files  1 failed | 7 passed (8)`;
               <button type="button" data-cfg-key="minimalism" data-cfg-val="ultra" aria-pressed="${String(cfg.minimalism === 'ultra')}">ultra</button>
             </div>
             <div class="matrix-foot">
-              <span>${cfg.minimalism === 'off' ? 'Normal code generation' : cfg.minimalism === 'lite' ? 'Reuse codebase & stdlib first' : cfg.minimalism === 'full' ? '7-step YAGNI ladder active' : 'Challenge code before edits'}</span>
+              <span>${cfg.minimalism === 'off' ? 'Standard code edits' : cfg.minimalism === 'lite' ? 'Reuse existing code first' : cfg.minimalism === 'full' ? 'Keep edits small & simple' : 'Smallest possible code change'}</span>
             </div>
           </div>
 
           <div class="matrix-cell">
             <div class="matrix-head">
-              <span class="matrix-name"><span class="beacon ${cfg.voice !== 'off' ? 'live' : ''}"></span>Caveman voice</span>
+              <span class="matrix-name"><span class="beacon ${cfg.voice !== 'off' ? 'live' : ''}"></span>Caveman · Reply style</span>
               <span id="overviewVoiceValue" class="matrix-val">${esc(cfg.voice || 'terse')}</span>
             </div>
             <div class="segmented full-width" role="group" aria-label="Caveman voice mode">
@@ -573,13 +573,13 @@ Test Files  1 failed | 7 passed (8)`;
               <button type="button" data-cfg-key="voice" data-cfg-val="megacave" aria-pressed="${String(cfg.voice === 'megacave')}">mega</button>
             </div>
             <div class="matrix-foot">
-              <span>${cfg.voice === 'off' ? 'Conversational replies' : cfg.voice === 'terse' ? 'Direct English, zero pleasantries' : cfg.voice === 'ultra' ? 'Compact English fragments' : 'Telegraphic English · max savings'}</span>
+              <span>${cfg.voice === 'off' ? 'Full chatty replies' : cfg.voice === 'terse' ? 'Clear, normal human replies' : cfg.voice === 'ultra' ? 'Short & plain, zero fluff' : 'Ultra-short plain English'}</span>
             </div>
           </div>
 
           <div class="matrix-cell">
             <div class="matrix-head">
-              <span class="matrix-name"><span class="beacon ${px.running ? 'live' : 'warn'}"></span>Headroom proxy :${esc(px.port)}</span>
+              <span class="matrix-name"><span class="beacon ${px.running ? 'live' : 'warn'}"></span>Headroom · Log trimmer :${esc(px.port)}</span>
               <span id="overviewCompressionValue" class="matrix-val">${esc(cfg.compression || 'on')} · ${px.running ? 'ON' : 'OFF'}</span>
             </div>
             <div class="segmented full-width" role="group" aria-label="Headroom compression mode">
@@ -595,7 +595,7 @@ Test Files  1 failed | 7 passed (8)`;
 
           <div class="matrix-cell">
             <div class="matrix-head">
-              <span class="matrix-name"><span class="beacon ${cfg.graphAssist ? 'live' : ''}"></span>Graphify code graph</span>
+              <span class="matrix-name"><span class="beacon ${cfg.graphAssist ? 'live' : ''}"></span>Graphify · Code map</span>
               <span id="overviewGraphValue" class="matrix-val">${cfg.graphAssist ? 'on' : 'off'}</span>
             </div>
             <div class="segmented full-width" role="group" aria-label="Graphify toggle">
@@ -603,14 +603,14 @@ Test Files  1 failed | 7 passed (8)`;
               <button type="button" data-cfg-key="graphAssist" data-cfg-val="true" aria-pressed="${String(Boolean(cfg.graphAssist))}">on</button>
             </div>
             <div class="matrix-foot">
-              <span class="mono">${graph ? `${fmtInt(graph.stats.fileCount)} files · ${fmtInt(graph.stats.symbolCount)} sym · ${graph.stats.compressionRatio}x` : 'Not indexed yet'}</span>
+              <span class="mono">${graph ? `${fmtInt(graph.stats.fileCount)} files · ${fmtInt(graph.stats.symbolCount)} symbols` : 'Not indexed yet'}</span>
               <button type="button" class="btn text-link" id="overviewBuildGraphBtn">Re-index</button>
             </div>
           </div>
 
           <div class="matrix-cell">
             <div class="matrix-head">
-              <span class="matrix-name"><span class="beacon ${cfg.memoryAssist ? 'live' : ''}"></span>Claude-Mem memory</span>
+              <span class="matrix-name"><span class="beacon ${cfg.memoryAssist ? 'live' : ''}"></span>Claude-Mem · Saved notes</span>
               <span id="overviewMemoryValue" class="matrix-val">${cfg.memoryAssist ? 'on' : 'off'} · ${fmtInt(memCount)}</span>
             </div>
             <div class="segmented full-width" role="group" aria-label="Claude-Mem toggle">
@@ -618,7 +618,7 @@ Test Files  1 failed | 7 passed (8)`;
               <button type="button" data-cfg-key="memoryAssist" data-cfg-val="true" aria-pressed="${String(Boolean(cfg.memoryAssist))}">on</button>
             </div>
             <div class="matrix-foot">
-              <span>Auto-recall &amp; SessionEnd summaries</span>
+              <span>Remembers past fixes across sessions</span>
               <button type="button" class="btn text-link" id="overviewSummarizeMemBtn">Summarize</button>
             </div>
           </div>
@@ -628,11 +628,11 @@ Test Files  1 failed | 7 passed (8)`;
       <section class="grid">
         <article class="panel span-7">
           <div class="panel-head">
-            <h2>Communication topology</h2>
+            <h2>Agent map</h2>
             <div style="display:flex;align-items:center;gap:12px">
               ${(state.selectedAgent || state.selectedEdge)
                 ? '<button type="button" class="btn text-link" id="clearTopoFilterBtn">Clear filter</button>'
-                : '<span class="panel-meta">Click a node or edge to filter dialogue</span>'}
+                : '<span class="panel-meta">Click an agent or arrow to filter messages</span>'}
             </div>
           </div>
           <div class="topology-wrap" id="topologyHost"></div>
@@ -662,7 +662,7 @@ Test Files  1 failed | 7 passed (8)`;
 
         <article class="panel span-5">
           <div class="panel-head">
-            <h2>Agent dialogue</h2>
+            <h2>Recent messages</h2>
             <button type="button" class="btn text-link" id="openTranscriptBtn">Open full transcript →</button>
           </div>
           <div class="feed-list" id="overviewFeed">
@@ -693,8 +693,8 @@ Test Files  1 failed | 7 passed (8)`;
       <section class="grid top">
         <article class="panel span-6">
           <div class="panel-head">
-            <h2>Output &amp; filler by agent</h2>
-            <span class="panel-meta">Green: technical payload · Amber: filler</span>
+            <h2>Tokens by agent</h2>
+            <span class="panel-meta">Green: useful reply · Amber: extra filler</span>
           </div>
           <div class="agent-bars">
             ${sess.agents.slice(0, 6).map((a) => {
@@ -727,8 +727,8 @@ Test Files  1 failed | 7 passed (8)`;
 
         <article class="panel span-6">
           <div class="panel-head">
-            <h2>Turn verbosity over time</h2>
-            <span class="panel-meta">Output tokens per agent turn</span>
+            <h2>Tokens per reply</h2>
+            <span class="panel-meta">Output tokens on each reply</span>
           </div>
           <div class="chart-box" id="verbosityChart"></div>
         </article>
@@ -737,7 +737,7 @@ Test Files  1 failed | 7 passed (8)`;
       <section class="grid top" aria-label="Headroom, OmniRoute, Graphify, and Claude-Mem live summary">
         <article class="panel span-6">
           <div class="panel-head">
-            <h2>Proxy, OmniRoute &amp; usage budgets</h2>
+            <h2>Routing &amp; spending limits</h2>
             <button type="button" class="btn text-link" id="openHeadroomBtn">Open Headroom →</button>
           </div>
           <div class="kv-list" style="margin-bottom:12px">
@@ -764,13 +764,13 @@ Test Files  1 failed | 7 passed (8)`;
 
         <article class="panel span-6">
           <div class="panel-head">
-            <h2>Graphify hubs &amp; Claude-Mem recall</h2>
+            <h2>Key files &amp; saved notes</h2>
             <div style="display:flex;gap:10px">
               <button type="button" class="btn text-link" id="openGraphBtn">Graph →</button>
               <button type="button" class="btn text-link" id="openMemBtn">Memory →</button>
             </div>
           </div>
-          <div class="kpi-label" style="margin-bottom:6px">Top codebase hubs (${graph ? `${fmtInt(graph.stats.fileCount)} files · ${graph.stats.compressionRatio}x compression` : 'unindexed'})</div>
+          <div class="kpi-label" style="margin-bottom:6px">Most connected files (${graph ? `${fmtInt(graph.stats.fileCount)} files indexed` : 'unindexed'})</div>
           <div class="kv-list" style="margin-bottom:14px">
             ${(graph?.hubs || []).slice(0, 3).map((hub) => `
               <div class="kv-row">

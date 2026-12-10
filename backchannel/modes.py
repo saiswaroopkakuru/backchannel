@@ -9,6 +9,28 @@ from .analyzer import estimate_tokens
 from .memory import build_memory_recall_snippet
 
 
+def build_voice_prompt(voice: str) -> str:
+    if voice == "terse":
+        return (
+            "[Voice: terse] Write in clear, normal, everyday English like a real teammate. "
+            "Put the main answer first in short, plain sentences. Skip stiff AI intros, bolded essay templates, "
+            "filler transitions, and closing recaps. Keep exact paths, commands, numbers, errors, and negations accurate."
+        )
+    if voice == "ultra":
+        return (
+            "[Voice: ultra] Reply in short, plain, natural English — 2 to 4 simple sentences or bullets max unless "
+            "showing code. Sound like a normal human engineer, never like an AI report. Keep code, paths, numbers, "
+            "and errors exact."
+        )
+    if voice == "megacave":
+        return (
+            "[Voice: megacave] Maximum brevity in plain, easy-to-understand English: 1 to 3 short, natural lines with "
+            "only the answer and next step. No AI fluff, no stiff phrasing, no filler. Keep code, commands, paths, "
+            "numbers, and error text exact."
+        )
+    return ""
+
+
 def build_policy_prompt(
     config: dict[str, Any],
     *,
@@ -20,26 +42,10 @@ def build_policy_prompt(
 ) -> dict[str, Any]:
     sections: list[str] = []
 
-    voice = config.get("voice", "terse")
-    if voice == "terse":
-        sections.append(
-            "[Voice: terse] Answer first, then reason, then next step. Omit greetings, pleasantries, hedging, "
-            "and closing recaps. Keep code, commands, paths, numbers, errors, and negations verbatim. "
-            "Use full prose for security warnings, irreversible actions, and code/docs persisted outside chat."
-        )
-    elif voice == "ultra":
-        sections.append(
-            "[Voice: ultra] Maximum brevity fragments; each technical fact once; drop articles where unambiguous. "
-            "Zero ceremony. Keep code, paths, commands, errors, and negations exact. "
-            "Plain prose for security warnings or irreversible confirmations."
-        )
-    elif voice == "megacave":
-        sections.append(
-            "[Voice: megacave] Extreme telegraphic English: drop all filler words, articles, pleasantries, "
-            "auxiliary verbs; facts and code only; strictly English. Zero ceremony. Keep code blocks, commands, "
-            "paths, identifiers, numbers, and error strings verbatim. Plain English for security warnings or "
-            "irreversible confirmations."
-        )
+    voice = str(config.get("voice", "terse"))
+    voice_rule = build_voice_prompt(voice)
+    if voice_rule:
+        sections.append(voice_rule)
 
     minimalism = config.get("minimalism", "full")
     if minimalism == "lite":

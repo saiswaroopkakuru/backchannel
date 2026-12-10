@@ -22,7 +22,7 @@ from .config import get_data_dir, load_config
 from .graphify import load_knowledge_graph, query_knowledge_graph
 from .jellykit import detect_jellykit_intent
 from .memory import maybe_extract_observation, summarize_session_to_memory
-from .modes import build_policy_prompt
+from .modes import build_policy_prompt, build_voice_prompt
 from .store import build_sessions_from_hook_events
 
 
@@ -171,11 +171,22 @@ def run_hook(event_arg: str = "Unknown", raw_stdin: str | None = None) -> int:
                 sys.stdout.flush()
 
         if event_arg == "UserPromptSubmit" and record.get("text"):
+            hints: list[str] = []
+            voice_hint = build_voice_prompt(str(config.get("voice") or "terse"))
+            if voice_hint:
+                hints.append(voice_hint)
             jk_hint = detect_jellykit_intent(record["text"], config)
             if jk_hint:
+                hints.append(jk_hint)
+            if hints:
                 sys.stdout.write(
                     json.dumps(
-                        {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": jk_hint}}
+                        {
+                            "hookSpecificOutput": {
+                                "hookEventName": "UserPromptSubmit",
+                                "additionalContext": "\n".join(hints),
+                            }
+                        }
                     )
                     + "\n"
                 )
@@ -231,9 +242,7 @@ def run_hook(event_arg: str = "Unknown", raw_stdin: str | None = None) -> int:
                 pass
 
         if not (event_arg == "PostToolUse" and record.get("toolName") == "Bash"):
-            data_dir.mkdir(parents=True, exist_ok=True)
-            with events_file.open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps(record) + "\n")
+            delivered = False
             try:
                 req = Request(
                     f"http://127.0.0.1:{port}/api/hooks/event",
@@ -241,10 +250,14 @@ def run_hook(event_arg: str = "Unknown", raw_stdin: str | None = None) -> int:
                     headers={"Content-Type": "application/json"},
                     method="POST",
                 )
-                with _DIRECT_OPENER.open(req, timeout=0.25):
-                    pass
+                with _DIRECT_OPENER.open(req, timeout=0.25) as resp:
+                    delivered = 200 <= getattr(resp, "status", 200) < 300
             except Exception:
-                pass
+                delivered = False
+            if not delivered:
+                data_dir.mkdir(parents=True, exist_ok=True)
+                with events_file.open("a", encoding="utf-8") as fh:
+                    fh.write(json.dumps(record) + "\n")
     except Exception:
         pass
     return 0

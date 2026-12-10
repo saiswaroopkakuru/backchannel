@@ -524,18 +524,30 @@ def build_sessions_from_hook_events(events: list[dict[str, Any]] | None = None) 
     grouped: dict[str, dict[str, Any]] = {}
     agent_text_by_session: dict[str, dict[str, list[str]]] = {}
 
+    seen_event_ids: set[str] = set()
     for ev in events:
         if not isinstance(ev, dict) or not ev.get("sessionId"):
             continue
+        ev_id = ev.get("id")
+        if isinstance(ev_id, str) and ev_id:
+            if ev_id in seen_event_ids:
+                continue
+            seen_event_ids.add(ev_id)
         sid = ev["sessionId"]
         m = agent_text_by_session.setdefault(sid, {})
         for candidate in (ev.get("fromAgent"), ev.get("toAgent"), ev.get("agentId")):
             if candidate and candidate not in ("lead", "user", "all") and ev.get("text"):
                 m.setdefault(candidate, []).append(str(ev["text"]))
 
+    seen_event_ids = set()
     for ev in events:
         if not isinstance(ev, dict) or not ev.get("sessionId"):
             continue
+        ev_id = ev.get("id")
+        if isinstance(ev_id, str) and ev_id:
+            if ev_id in seen_event_ids:
+                continue
+            seen_event_ids.add(ev_id)
         sid = ev["sessionId"]
         if sid not in grouped:
             grouped[sid] = {
@@ -750,6 +762,9 @@ class BackchannelStore:
         return parsed
 
     def record_hook_event(self, event: dict[str, Any]) -> None:
+        ev_id = event.get("id")
+        if isinstance(ev_id, str) and ev_id and any(e.get("id") == ev_id for e in self.live_hook_events[-120:]):
+            return
         self.live_hook_events.append(event)
         self._hook_sessions_cache = None
         self._analyzed_cache.clear()

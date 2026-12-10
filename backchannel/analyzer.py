@@ -463,18 +463,16 @@ def analyze_session(raw_session: dict[str, Any]) -> dict[str, Any]:
     chattiest = max(speaking, key=lambda a: a["fillerPct"]) if speaking else None
     top_talker = agent_stats[0] if agent_stats else None
 
-    finding = "No inter-agent exchanges recorded in this session yet."
+    finding = "No replies recorded in this session yet."
     if chattiest and chattiest["fillerPct"] >= 15:
-        ratio = f"{(chattiest['fillerPct'] / avg_filler_pct):.1f}" if avg_filler_pct > 0 else "1.0"
         finding = (
-            f"{chattiest['name']} spent {chattiest['fillerPct']:.1f}% of its output on ceremony "
-            f"across {chattiest['turns']} turns ({ratio}x session average, ${chattiest['chatterTaxUsd']:.2f} chatter tax)."
+            f"{chattiest['name']} had {chattiest['fillerPct']:.1f}% extra filler "
+            f"across {chattiest['turns']} replies (~${chattiest['chatterTaxUsd']:.2f} spent on filler)."
         )
     elif top_talker and agent_messages:
-        share = f"{(top_talker['outputTokens'] / total_out) * 100:.0f}" if total_out > 0 else "0"
         finding = (
-            f"{top_talker['name']} generated {share}% of agent output ({top_talker['outputTokens']:,} tokens) "
-            f"while keeping {signal_pct:.1f}% signal across {len(agent_messages)} turns."
+            f"{len(agent_messages)} {'reply' if len(agent_messages) == 1 else 'replies'} so far · "
+            f"{total_out:,} tokens written · {signal_pct:.1f}% useful content ({avg_filler_pct:.1f}% filler)."
         )
 
     recommendations: list[dict[str, Any]] = []

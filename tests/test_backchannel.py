@@ -123,8 +123,10 @@ class TestAnalyzerAndStore(unittest.TestCase):
             )
             store = BackchannelStore(data_dir=tmp, claude_projects_dir=tmp / "none")
             store.record_hook_event(ev)
+            store.record_hook_event(ev)  # duplicate ID must be ignored
             built = build_sessions_from_hook_events(store.live_hook_events)
             self.assertEqual(len(built), 1)
+            self.assertEqual(len(built[0]["messages"]), 1)
             sub = [a for a in built[0]["agents"] if a["id"] != "lead"][0]
             self.assertEqual(sub["name"], "Port Inspector")
         finally:
@@ -142,7 +144,7 @@ class TestEngines(unittest.TestCase):
             self.assertNotIn("文言文", pol["text"])
             self.assertNotIn("Chinese", pol["text"])
         mega = build_policy_prompt({"voice": "megacave", "minimalism": "off", "compression": "off", "graphAssist": False, "memoryAssist": False})
-        self.assertIn("telegraphic English", mega["text"])
+        self.assertIn("plain", mega["text"].lower())
 
     def test_headroom_compressor_preserves_errors(self) -> None:
         lines = [f"PASS test/suite_{i}.py (8ms)" for i in range(45)]
