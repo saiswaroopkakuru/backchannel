@@ -1,7 +1,7 @@
 {
   "name": "backchannel",
   "version": "3.0.0",
-  "description": "Complete 6-in-1 Claude Code suite: Backchannel multi-agent talk dashboard + Caveman voice & doc compressor + Ponytail minimalism & repo audit + Headroom in-flight API proxy & budgets + Graphify 16-lang/PDF knowledge graph + Claude-Mem hybrid semantic memory & native MCP server.",
+  "description": "Unified Python Claude Code plugin & 15-tool MCP server combining Backchannel 3D dashboard, OmniRoute gateway controls, Caveman, Ponytail, Headroom proxy, Graphify codebase graph, Claude-Mem memory, and JellyKit 500+ local dev tools.",
   "author": {
     "name": "saiswaroopkakuru",
     "url": "https://github.com/saiswaroopkakuru/backchannel"
@@ -21,6 +21,8 @@
     "headroom",
     "graphify",
     "claude-mem",
+    "omniroute",
+    "jellykit",
     "mcp",
     "proxy",
     "dashboard"

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "backchannel"
 version = "3.0.0"
-description = "Unified 6-in-1 Claude Code plugin & MCP server combining Backchannel, Caveman, Ponytail, Headroom Proxy, OmniRoute chaining, Graphify, and Claude-Mem."
+description = "Unified Claude Code plugin & 15-tool MCP server combining Backchannel 3D dashboard, OmniRoute gateway, Caveman, Ponytail, Headroom Proxy, Graphify, Claude-Mem, and JellyKit."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"

@@ -6,12 +6,14 @@ I used Caveman, Ponytail, Headroom, Graphify, and Claude-Mem separately for a co
 
 ## What runs inside Backchannel
 
-- **Backchannel** — local dashboard (`http://127.0.0.1:4242`) for live session transcripts, multi-agent communication topology, filler %, and token spend
-- **Caveman** — rewritten English-only output discipline (`off` | `terse` | `ultra` | `megacave`) plus a `CLAUDE.md` compressor (`backchannel compress-doc`)
-- **Ponytail** — minimalism decision ladder (`off` | `lite` | `full` | `ultra`) and repo-wide redundancy audit (`backchannel audit`)
+- **Backchannel** — live 3D local dashboard (`http://127.0.0.1:4242`) for session transcripts, multi-agent handoff maps, filler %, and token spend
+- **OmniRoute Gateway** — live route switching (`auto` | `primary` | `omni`), health/latency checks, and model routing (`:4243/omni` → `:20128`) directly from the Overview console
+- **Caveman** — plain, natural human output rules (`off` | `terse` | `ultra` | `megacave`) injected on every turn plus a `CLAUDE.md` compressor (`backchannel compress-doc`)
+- **Ponytail** — code minimalism ladder (`off` | `lite` | `full` | `ultra`) and repo-wide redundancy audit (`backchannel audit`)
 - **Headroom** — transparent local HTTP/HTTPS streaming compression proxy (`http://127.0.0.1:4243`) that shrinks repetitive tool outputs and logs in flight while preserving errors and `cache_control` breakpoints
 - **Graphify** — local codebase knowledge graph (`.backchannel/graph.json`, 16+ languages + pure-Python PDF extraction) so Claude queries symbols and dependencies instead of brute-force grepping
 - **Claude-Mem** — cross-session project memory with hybrid BM25 + 3-gram semantic search, automatic recall on `SessionStart`, and zero-cost session summaries on `SessionEnd`
+- **JellyKit (500+ Local Dev Tools)** — embedded `https://jellykit.dev` workspace inside the dashboard (`#jellykit`) plus native Claude Code MCP tools (`backchannel_jellykit_run`, `backchannel_jellykit_find`) and prompt routing for local JSON, JWT, Base64, diff, CSV, hash, regex, chmod, UUID, PDF, and image utilities (zero uploads)
 
 ## Requirements
 
@@ -87,7 +89,10 @@ backchannel audit [dir]                 # Run Ponytail repo minimalism audit
 backchannel compress-doc <CLAUDE.md>    # Compress markdown instructions (keeps .bak.md backup)
 backchannel wrap <command...>           # Run a command with Headroom log compression
 backchannel mem list | search <q>       # Inspect or search cross-session memory
-backchannel status                      # Print unified 6-in-1 status summary
+backchannel jellykit [slug]             # Open JellyKit (e.g. json-studio, diff-checker, pdf)
+backchannel jellykit run <act> <input>  # Run a JellyKit utility locally (jwt_decode, hash, chmod, etc.)
+backchannel jellykit find <query>       # Search 500+ JellyKit tools from the terminal
+backchannel status                      # Print unified status summary
 backchannel doctor                      # Verify runtime, hooks, stores, and daemon
 ```
 
@@ -103,7 +108,7 @@ backchannel doctor                      # Verify runtime, hooks, stores, and dae
 
 ## MCP Server
 
-`scripts/mcp.py` (`python -m backchannel.mcp` / `backchannel-mcp`) exposes 13 tools over JSON-RPC 2.0 (memory search/save/timeline/delete/summarize, graph build/query, log compression, markdown compression, repo audit, mode configuration, chatter status, and local PDF/HTML text extraction) configured in `.mcp.json`.
+`scripts/mcp.py` (`python -m backchannel.mcp` / `backchannel-mcp`) exposes 15 native tools over JSON-RPC 2.0 (memory search/save/timeline/delete/summarize, graph build/query, log compression, markdown compression, repo audit, mode configuration, chatter status, local PDF/HTML text extraction, and JellyKit local utility execution + 500-tool search) configured in `.mcp.json`.
 
 ## Tests
 
