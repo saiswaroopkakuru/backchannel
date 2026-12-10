@@ -892,7 +892,7 @@ class DashboardServer:
                 self._send_404()
 
         class ReusableThreadingHTTPServer(ThreadingHTTPServer):
-            allow_reuse_address = True
+            allow_reuse_address = os.name != "nt"
             daemon_threads = True
 
         self._httpd = ReusableThreadingHTTPServer((host, port), DashboardHandler)

@@ -5,6 +5,7 @@ from __future__ import annotations
 import http.client
 import json
 import math
+import os
 import ssl
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -403,7 +404,7 @@ class HeadroomProxyServer:
             do_HEAD = _handle_all
 
         class ReusableThreadingHTTPServer(ThreadingHTTPServer):
-            allow_reuse_address = True
+            allow_reuse_address = os.name != "nt"
             daemon_threads = True
 
         self._httpd = ReusableThreadingHTTPServer(("127.0.0.1", self.port), ProxyHandler)
