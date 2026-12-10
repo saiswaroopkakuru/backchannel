@@ -443,9 +443,9 @@ Test Files  1 failed | 7 passed (8)`;
 
     root.innerHTML = `
       <div class="title-row">
-        <div class="title-meta">
-          <h1>${esc(sess.title)}</h1>
-          <p class="title-finding">${esc(sess.finding)}</p>
+        <div class="title-meta" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <h1>Backchannel</h1>
+          <span class="pill pos">${sess.isLive ? 'Live' : 'Session'} · ${esc(sess.project || 'Claude Code')}</span>
         </div>
         <div class="title-actions">
           <span class="stamp">Updated ${esc(fmtClock(state.lastUpdated))}</span>
