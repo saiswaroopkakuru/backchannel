@@ -514,7 +514,7 @@ code, pre, .mono { font-family: var(--mono); }
 }
 .kpi.lead .kpi-value {
   font-size: var(--fs-kpi-lead);
-  font-weight: 700;
+  font-weight: 500;
 }
 .kpi-value small {
   font-size: 0.58em;
@@ -1701,15 +1701,6 @@ th.n, td.n { text-align: right; font-family: var(--mono); }
 .kpi.lead {
   overflow: hidden;
 }
-.kpi.lead::before {
-  background: linear-gradient(90deg, var(--accent) 0%, #38d9c0 50%, var(--accent) 100%);
-  background-size: 200% 100%;
-  animation: scannerSweep 3.8s linear infinite;
-}
-@keyframes scannerSweep {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
-}
 
 /* Tactile 3D tilt micro-interactions */
 .kpi {
@@ -1759,15 +1750,6 @@ th.n, td.n { text-align: right; font-family: var(--mono); }
   transform: translateX(3px);
 }
 
-/* Brand logo subtle live shimmer */
-.brand-mark path:first-of-type {
-  stroke-dasharray: 28;
-  animation: brandFlow 4.2s ease-in-out infinite;
-}
-@keyframes brandFlow {
-  0%, 75%, 100% { stroke-dashoffset: 0; opacity: 1; }
-  35% { stroke-dashoffset: -12; opacity: 0.72; }
-}
 
 /* Staggered view-enter choreography (runs on load, tab switch, session switch — not silent SSE ticks) */
 @keyframes riseIn {
@@ -1777,10 +1759,6 @@ th.n, td.n { text-align: right; font-family: var(--mono); }
 @keyframes barReveal {
   0% { transform: scaleX(0); }
   100% { transform: scaleX(1); }
-}
-@keyframes barSheen {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(220%); }
 }
 @keyframes topoEdgeFlow {
   to { stroke-dashoffset: -28; }
@@ -1841,14 +1819,6 @@ th.n, td.n { text-align: right; font-family: var(--mono); }
 .progress-fill {
   position: relative;
   overflow: hidden;
-}
-.progress-fill::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  width: 45%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
-  animation: barSheen 3.2s ease-in-out infinite;
 }
 
 /* SVG topology & chart animations */
