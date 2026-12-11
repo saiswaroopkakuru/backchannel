@@ -703,9 +703,78 @@ window.BackchannelScene3D = (() => {
     return controller;
   }
 
+  /* =========================================================================
+     3. 3D BRAND LOGO (sidebar) — the two-arrow mark on a slowly turning tile
+     ========================================================================= */
+  function mountLogo(canvas) {
+    const ctx = canvas && canvas.getContext('2d');
+    if (!ctx) return null;
+    const SIZE = 28;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = SIZE * dpr;
+    canvas.height = SIZE * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    // Logo paths in a 24-unit box, centred at 0 (same shapes as the SVG mark)
+    const arrows = [
+      { color: '#3fc07a', pts: [[[5, 9.5], [14.5, 9.5]], [[14.5, 9.5], [11.5, 6.5]], [[14.5, 9.5], [11.5, 12.5]]] },
+      { color: '#ffffff', pts: [[[19, 15.5], [9.5, 15.5]], [[9.5, 15.5], [12.5, 12.5]], [[9.5, 15.5], [12.5, 18.5]]] }
+    ];
+    const tile = [[0.5, 0.5], [23.5, 0.5], [23.5, 23.5], [0.5, 23.5]];
+    let yaw = 0.5;
+    let hover = 0;
+    let rafId = 0;
+    const project = (x, y, z, ry, rx) => {
+      x -= 12; y -= 12;
+      const cy = Math.cos(ry), sy = Math.sin(ry);
+      const x1 = x * cy + z * sy;
+      const z1 = -x * sy + z * cy;
+      const cx = Math.cos(rx), sx = Math.sin(rx);
+      const y1 = y * cx - z1 * sx;
+      const z2 = y * sx + z1 * cx;
+      const k = 60 / (60 + z2);
+      return [SIZE / 2 + x1 * k * (SIZE / 26), SIZE / 2 + y1 * k * (SIZE / 26)];
+    };
+    function draw() {
+      const ry = Math.sin(yaw) * 0.55;
+      const rx = 0.18 + Math.cos(yaw * 0.7) * 0.08;
+      ctx.clearRect(0, 0, SIZE, SIZE);
+      // tile: back face for depth, then front face
+      for (const [z, fill, stroke] of [[2.5, '#070a08', '#141b17'], [-2.5, '#0c100e', '#1e2722']]) {
+        ctx.beginPath();
+        tile.forEach(([x, y], i) => { const [px, py] = project(x, y, z, ry, rx); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
+        ctx.closePath();
+        ctx.fillStyle = fill; ctx.fill();
+        ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke();
+      }
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 1.75;
+      for (const a of arrows) {
+        ctx.strokeStyle = a.color;
+        ctx.beginPath();
+        for (const [[x0, y0], [x1, y1]] of a.pts) {
+          const [p0x, p0y] = project(x0, y0, -3, ry, rx);
+          const [p1x, p1y] = project(x1, y1, -3, ry, rx);
+          ctx.moveTo(p0x, p0y); ctx.lineTo(p1x, p1y);
+        }
+        ctx.stroke();
+      }
+    }
+    function frame() {
+      yaw += 0.012 + hover * 0.03;
+      draw();
+      rafId = requestAnimationFrame(frame);
+    }
+    canvas.addEventListener('pointerenter', () => { hover = 1; });
+    canvas.addEventListener('pointerleave', () => { hover = 0; });
+    if (still) draw(); else frame();
+    return { destroy() { cancelAnimationFrame(rafId); } };
+  }
+
   return {
     initAmbient,
     mountCore,
+    mountLogo,
     pulseCore() {
       if (activeCore) activeCore.pulse();
       if (ambientPulseFn) ambientPulseFn();

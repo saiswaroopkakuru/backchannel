@@ -2183,6 +2183,13 @@ ANTHROPIC_BASE_URL=${esc(px.omniUrl || `${px.url}/omni`)} claude</pre>
     }
   });
 
+  // 3D brand logo in the sidebar; the SVG stays as the fallback
+  const logoCanvas = document.getElementById('brandLogo3d');
+  if (logoCanvas && window.BackchannelScene3D?.mountLogo?.(logoCanvas)) {
+    logoCanvas.hidden = false;
+    document.getElementById('brandLogoSvg')?.setAttribute('hidden', '');
+  }
+
   // Initialize 3D ambient neural field behind the dashboard
   if (window.BackchannelScene3D) {
     window.BackchannelScene3D.initAmbient(document.getElementById('ambient3dCanvas'));

@@ -20,7 +20,8 @@
   <div class="app">
     <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
       <div class="brand">
-        <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
+        <canvas class="brand-mark brand-mark-3d" id="brandLogo3d" width="28" height="28" aria-hidden="true" hidden></canvas>
+        <svg class="brand-mark" id="brandLogoSvg" viewBox="0 0 24 24" aria-hidden="true">
           <rect x="0.5" y="0.5" width="23" height="23" rx="5" fill="#0c100e" stroke="#1e2722" />
           <path d="M5 9.5 H14.5 M14.5 9.5 L11.5 6.5 M14.5 9.5 L11.5 12.5" stroke="#3fc07a" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none" />
           <path d="M19 15.5 H9.5 M9.5 15.5 L12.5 12.5 M9.5 15.5 L12.5 18.5" stroke="#ffffff" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none" />

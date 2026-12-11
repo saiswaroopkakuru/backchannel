@@ -129,6 +129,11 @@ code, pre, .mono { font-family: var(--mono); }
   height: 24px;
   flex: none;
 }
+.brand-mark-3d {
+  width: 28px;
+  height: 28px;
+  margin: -2px;
+}
 .brand-name {
   font-family: var(--mono);
   font-size: 15px;
