@@ -175,7 +175,7 @@ def _run_all(flags: dict[str, Any]) -> None:
     if graph:
         st = graph["stats"]
         print(f"  Graphify index : {st['fileCount']} files · {st['symbolCount']} symbols · {st['edgeCount']} edges ({graph['project']})")
-    print(f"  Engines        : Caveman({cfg['voice']}) · Ponytail({cfg['minimalism']}) · Headroom({cfg['compression']}) · Graphify(on) · Claude-Mem(on) · MCP(13 tools)")
+    print(f"  Engines        : Caveman({cfg['voice']}) · Ponytail({cfg['minimalism']}) · Headroom({cfg['compression']}) · Graphify(on) · Claude-Mem(on) · JellyKit(500+) · MCP(15 tools)")
 
     if flags.get("open") and os.environ.get("CI") != "true":
         webbrowser.open(info["dashboardUrl"])
@@ -202,7 +202,7 @@ def _run_up(flags: dict[str, Any]) -> None:
     print(f"  OmniRoute proxy: {info['omniProxyUrl']} -> {info['omniUpstream']}")
     print(
         f"  Engines active : Caveman({cfg['voice']}) · Ponytail({cfg['minimalism']}) · Headroom({cfg['compression']}) "
-        f"· Graphify({'on' if cfg['graphAssist'] else 'off'}) · Claude-Mem({'on' if cfg['memoryAssist'] else 'off'}) · MCP(13 tools)"
+        f"· Graphify({'on' if cfg['graphAssist'] else 'off'}) · Claude-Mem({'on' if cfg['memoryAssist'] else 'off'}) · JellyKit(500+) · MCP(15 tools)"
     )
     print(f"  Logs           : {info['logFile']}")
     print("  Launch Claude  : backchannel claude  |  backchannel claude-omni")
@@ -664,7 +664,7 @@ def _run_doctor() -> None:
         f"  Active engines   : voice={cfg['voice']} · minimalism={cfg['minimalism']} · compression={cfg['compression']} "
         f"· graph={'on' if cfg['graphAssist'] else 'off'} · memory={'on' if cfg['memoryAssist'] else 'off'}"
     )
-    print("  MCP server       : python -m backchannel.mcp (13 native Claude Code tools)")
+    print("  MCP server       : python -m backchannel.mcp (15 native Claude Code tools)")
     hook_info = f"{diag['hookEventCount']} events" if diag["eventsExists"] else "not created yet"
     proj_info = f"{diag['transcriptSessionCount']} sessions detected" if diag["claudeExists"] else "directory not found"
     print(f"  Hook store       : {diag['eventsFile']} ({hook_info})")

@@ -11,23 +11,11 @@ from .memory import build_memory_recall_snippet
 
 def build_voice_prompt(voice: str) -> str:
     if voice == "terse":
-        return (
-            "[Voice: terse] Write in clear, normal, everyday English like a real teammate. "
-            "Put the main answer first in short, plain sentences. Skip stiff AI intros, bolded essay templates, "
-            "filler transitions, and closing recaps. Keep exact paths, commands, numbers, errors, and negations accurate."
-        )
+        return "[Voice: terse] Plain, normal English. Answer first, short sentences, no AI filler or recaps. Exact paths/code/errors."
     if voice == "ultra":
-        return (
-            "[Voice: ultra] Reply in short, plain, natural English — 2 to 4 simple sentences or bullets max unless "
-            "showing code. Sound like a normal human engineer, never like an AI report. Keep code, paths, numbers, "
-            "and errors exact."
-        )
+        return "[Voice: ultra] Plain English, 2-4 short lines max unless code. No AI fluff. Exact paths/code/errors."
     if voice == "megacave":
-        return (
-            "[Voice: megacave] Maximum brevity in plain, easy-to-understand English: 1 to 3 short, natural lines with "
-            "only the answer and next step. No AI fluff, no stiff phrasing, no filler. Keep code, commands, paths, "
-            "numbers, and error text exact."
-        )
+        return "[Voice: megacave] Max brevity, plain English: 1-3 short lines, answer + next step only. No fluff. Exact code/paths/errors."
     return ""
 
 
@@ -49,22 +37,11 @@ def build_policy_prompt(
 
     minimalism = config.get("minimalism", "full")
     if minimalism == "lite":
-        sections.append(
-            "[Minimalism: lite] Reuse existing code, stdlib, and installed dependencies before adding new "
-            "abstractions or packages. Keep security, validation, error handling, and accessibility intact."
-        )
+        sections.append("[Minimalism: lite] Reuse repo code/stdlib/deps before new code. Keep safety checks.")
     elif minimalism == "full":
-        sections.append(
-            "[Minimalism: full] Before writing code, check in order: (1) already in codebase, (2) stdlib, "
-            "(3) native platform feature, (4) existing dependency, (5) one-liner, (6) minimum new code. "
-            "Never skip validation, error handling, security, or accessibility."
-        )
+        sections.append("[Minimalism: full] Order: reuse -> stdlib -> platform -> existing dep -> one-liner -> min code. Keep safety/validation.")
     elif minimalism == "ultra":
-        sections.append(
-            "[Minimalism: ultra] Challenge whether the change needs to exist before editing. Follow the 7-step "
-            "ladder (skip -> reuse -> stdlib -> platform -> existing dep -> one-liner -> minimum code). "
-            "Preserve safety, error handling, and trust-boundary checks."
-        )
+        sections.append("[Minimalism: ultra] Question if needed first; reuse -> stdlib -> platform -> dep -> one-liner -> min code. Keep safety.")
 
     if config.get("graphAssist"):
         if has_local_graph is not None:
@@ -72,16 +49,9 @@ def build_policy_prompt(
         else:
             has_graph = bool(cwd and (Path(cwd) / ".backchannel" / "graph.json").exists())
         if has_graph:
-            sections.append(
-                "[Graphify] Local knowledge graph exists at .backchannel/graph.json. "
-                "Call MCP tool `backchannel_graph_query` (or `backchannel graph query <symbol>`) "
-                "before brute-force Grep/Glob scans."
-            )
+            sections.append("[Graphify] Use MCP `backchannel_graph_query` before Grep/Glob (.backchannel/graph.json).")
         elif preview:
-            sections.append(
-                "[Graphify] Enabled: when .backchannel/graph.json exists in a repo, Claude is routed "
-                "to `backchannel_graph_query` before brute-force scanning."
-            )
+            sections.append("[Graphify] On: routes to `backchannel_graph_query` when .backchannel/graph.json exists.")
 
     memory_count = 0
     if config.get("memoryAssist"):
@@ -90,15 +60,9 @@ def build_policy_prompt(
         if recall["text"]:
             sections.append(recall["text"])
         elif preview:
-            sections.append(
-                "[Claude-Mem] Enabled: recalls top project observations on SessionStart, exposes MCP "
-                "`backchannel_memory_search`/`save`, and auto-summarizes sessions on SessionEnd."
-            )
+            sections.append("[Claude-Mem] On: auto-recalls notes; MCP `backchannel_memory_search`/`save`.")
 
-    sections.append(
-        "[JellyKit] Attached via MCP: use `backchannel_jellykit_run` for local JSON/JWT/Base64/hash/diff/CSV/regex/chmod/UUID utilities, "
-        "and `backchannel_jellykit_find` for any of JellyKit's 500+ browser-local PDF/image/dev tools."
-    )
+    sections.append("[JellyKit] MCP: `backchannel_jellykit_run` (local utils) / `backchannel_jellykit_find` (500+ tools).")
 
     text = "\n".join(sections)
     return {
