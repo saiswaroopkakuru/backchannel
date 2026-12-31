@@ -4,16 +4,18 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import random
 import re
 import string
+import tempfile
 import time
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from .analyzer import estimate_tokens, iso_now
-from .config import get_data_dir
+from .config import get_data_dir, load_config
 
 MEMORY_KINDS: tuple[str, ...] = ("decision", "bugfix", "pattern", "preference", "gotcha", "summary")
 
@@ -89,7 +91,97 @@ def _write_all_memories(items: list[dict[str, Any]], override_dir: str | Path | 
     get_memories_path(override_dir).write_text(body, encoding="utf-8")
 
 
-def add_memory(data: dict[str, Any], override_dir: str | Path | None = None) -> dict[str, Any]:
+_PRIVATE_TAG_RE = re.compile(r"<private>[\s\S]*?</private>", re.IGNORECASE)
+
+
+def resolve_git_root(project_root: str | Path | None) -> Path | None:
+    if not project_root:
+        return None
+    cur = Path(project_root).resolve()
+    if cur.is_file():
+        cur = cur.parent
+    for candidate in (cur, *cur.parents):
+        if (candidate / ".git").exists():
+            return candidate
+    return None
+
+
+def replace_tagged_content(existing: str, block: str, tag: str = "claude-mem-context") -> str:
+    tagged = f"<{tag}>\n{block.strip()}\n</{tag}>"
+    pattern = re.compile(rf"<{re.escape(tag)}>[\s\S]*?</{re.escape(tag)}>", re.MULTILINE)
+    if pattern.search(existing):
+        return pattern.sub(lambda _m: tagged, existing, count=1)
+    trimmed = existing.rstrip()
+    return f"{trimmed}\n\n{tagged}\n" if trimmed else f"{tagged}\n"
+
+
+def render_agents_md_context(memories: list[dict[str, Any]], limit: int = 20) -> str:
+    visible = [
+        m
+        for m in memories
+        if not m.get("private")
+        and not _PRIVATE_TAG_RE.search(f"{m.get('title', '')}\n{m.get('body', '')}")
+    ][:limit]
+    if not visible:
+        return ""
+    lines = [
+        "# Memory Context",
+        "",
+        "## Recent Activity",
+        "",
+        "| ID | Kind | Title | Tokens |",
+        "|----|------|-------|--------|",
+    ]
+    for m in visible:
+        title = str(m.get("title") or "Untitled").replace("|", "\\|").replace("\n", " ").strip()
+        lines.append(f"| {m['id']} | {m.get('kind', 'pattern')} | {title} | ~{m.get('tokens', 0)} |")
+    return "\n".join(lines)
+
+
+def sync_root_agents_md(
+    project: str,
+    project_root: str | Path | None = None,
+    override_dir: str | Path | None = None,
+) -> Path | None:
+    if not project or project.lower() == "global":
+        return None
+    cfg = load_config(override_dir)
+    if not cfg.get("autoAgentsMd"):
+        return None
+    repo_root = resolve_git_root(project_root)
+    if not repo_root or repo_root.name.lower() != project.lower():
+        return None
+
+    memories = [
+        m for m in load_memories(override_dir) if str(m.get("project") or "").lower() == project.lower()
+    ]
+    block = render_agents_md_context(memories)
+    if not block:
+        return None
+
+    agents_path = repo_root / "AGENTS.md"
+    existing = agents_path.read_text(encoding="utf-8") if agents_path.exists() else ""
+    final_content = replace_tagged_content(existing, block)
+    fd, tmp_name = tempfile.mkstemp(prefix=".agents-md-", suffix=".tmp", dir=str(repo_root))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(final_content)
+        os.replace(tmp_name, agents_path)
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        return None
+    return agents_path
+
+
+def add_memory(
+    data: dict[str, Any],
+    override_dir: str | Path | None = None,
+    *,
+    project_root: str | Path | None = None,
+) -> dict[str, Any]:
     title = str(data.get("title") or "").strip()
     body = str(data.get("body") or data.get("content") or title).strip()
     if not body:
@@ -127,6 +219,8 @@ def add_memory(data: dict[str, Any], override_dir: str | Path | None = None) -> 
     data_dir.mkdir(parents=True, exist_ok=True)
     with get_memories_path(override_dir).open("a", encoding="utf-8") as fh:
         fh.write(json.dumps(entry) + "\n")
+    if project_root and not data.get("skipAgentsMdSync"):
+        sync_root_agents_md(project, project_root, override_dir)
     return entry
 
 
@@ -227,7 +321,9 @@ def build_memory_recall_snippet(
 
 
 def summarize_session_to_memory(
-    analyzed_session: dict[str, Any] | None, override_dir: str | Path | None = None
+    analyzed_session: dict[str, Any] | None,
+    override_dir: str | Path | None = None,
+    project_root: str | Path | None = None,
 ) -> dict[str, Any] | None:
     if not analyzed_session or not analyzed_session.get("messages"):
         return None
@@ -263,11 +359,17 @@ def summarize_session_to_memory(
             "source": "auto-summary",
         },
         override_dir,
+        project_root=project_root or analyzed_session.get("cwd"),
     )
 
 
 def maybe_extract_observation(
-    *, text: str, project: str = "workspace", source: str = "hook", override_dir: str | Path | None = None
+    *,
+    text: str,
+    project: str = "workspace",
+    source: str = "hook",
+    override_dir: str | Path | None = None,
+    project_root: str | Path | None = None,
 ) -> dict[str, Any] | None:
     raw = str(text or "").strip()
     if len(raw) < 35 or len(raw) > 1800:
@@ -296,6 +398,7 @@ def maybe_extract_observation(
             "source": source,
         },
         override_dir,
+        project_root=project_root,
     )
 
 

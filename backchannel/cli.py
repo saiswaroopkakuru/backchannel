@@ -567,7 +567,8 @@ def _run_mem(positionals: list[str], flags: dict[str, Any]) -> None:
                 "project": flags.get("project") or Path(os.getcwd()).name,
                 "tags": flags.get("tags") or "",
                 "source": "cli",
-            }
+            },
+            project_root=os.getcwd(),
         )
         print(f"Saved memory {entry['id']} [{entry['kind']}] ({entry['project']}): {entry['title']}")
         return
@@ -577,7 +578,7 @@ def _run_mem(positionals: list[str], flags: dict[str, Any]) -> None:
         if not sessions:
             print("No sessions available to summarize.")
             return
-        entry = summarize_session_to_memory(sessions[0])
+        entry = summarize_session_to_memory(sessions[0], project_root=os.getcwd())
         if entry:
             print(f"Summarized latest session -> {entry['id']} [{entry['project']}]: {entry['title']}")
         return

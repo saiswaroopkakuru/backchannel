@@ -839,7 +839,11 @@ class DashboardServer:
                         return
 
                     if pathname == "/api/memories":
-                        entry = add_memory({**body, "source": body.get("source") or "dashboard"}, dash.data_dir)
+                        entry = add_memory(
+                            {**body, "source": body.get("source") or "dashboard"},
+                            dash.data_dir,
+                            project_root=body.get("projectRoot") or dash.active_graph_dir,
+                        )
                         dash.broadcast("state")
                         self._send_json(201, {"ok": True, "entry": entry})
                         return
@@ -853,7 +857,7 @@ class DashboardServer:
                         if not sess:
                             self._send_json(404, {"error": "No session available to summarize"})
                             return
-                        entry = summarize_session_to_memory(sess, dash.data_dir)
+                        entry = summarize_session_to_memory(sess, dash.data_dir, project_root=body.get("projectRoot") or dash.active_graph_dir)
                         dash.broadcast("state")
                         self._send_json(201, {"ok": True, "entry": entry})
                         return

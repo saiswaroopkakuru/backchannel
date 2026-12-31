@@ -222,6 +222,7 @@ def run_hook(event_arg: str = "Unknown", raw_stdin: str | None = None) -> int:
                 project=record["project"],
                 source=f"hook:{event_arg}",
                 override_dir=data_dir,
+                project_root=record["cwd"],
             )
 
         if config.get("memoryAssist") and event_arg == "SessionEnd" and events_file.exists():
@@ -237,11 +238,17 @@ def run_hook(event_arg: str = "Unknown", raw_stdin: str | None = None) -> int:
                         pass
                 built = build_sessions_from_hook_events(sess_events)
                 if built and len(built[0]["messages"]) >= 2:
-                    summarize_session_to_memory(analyze_session(built[0]), data_dir)
+                    summarize_session_to_memory(analyze_session(built[0]), data_dir, project_root=record["cwd"])
             except Exception:
                 pass
 
-        if not (event_arg == "PostToolUse" and record.get("toolName") == "Bash"):
+        local_mirror = bool(config.get("localMirror"))
+        if local_mirror:
+            data_dir.mkdir(parents=True, exist_ok=True)
+            with (data_dir / "local_mirror.jsonl").open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(record) + "\n")
+
+        if local_mirror or not (event_arg == "PostToolUse" and record.get("toolName") == "Bash"):
             delivered = False
             try:
                 req = Request(

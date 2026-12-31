@@ -152,6 +152,8 @@ MCP_TOOLS: list[dict[str, Any]] = [
                 "proxyRoute": {"type": "string", "enum": ["auto", "primary", "omni"]},
                 "graphAssist": {"type": "boolean"},
                 "memoryAssist": {"type": "boolean"},
+                "autoAgentsMd": {"type": "boolean"},
+                "localMirror": {"type": "boolean"},
             },
         },
     },
@@ -250,6 +252,7 @@ def handle_tool_call(
                 "source": "mcp",
             },
             data_dir,
+            project_root=work_dir,
         )
         return {"saved": True, "entry": entry}
 
@@ -280,7 +283,7 @@ def handle_tool_call(
         sess = next((s for s in sessions if s["id"] == args.get("sessionId")), None) if args.get("sessionId") else (sessions[0] if sessions else None)
         if not sess:
             return {"summarized": False, "reason": "No sessions found"}
-        entry = summarize_session_to_memory(sess, data_dir)
+        entry = summarize_session_to_memory(sess, data_dir, project_root=work_dir)
         return {"summarized": True, "sessionId": sess["id"], "entry": entry}
 
     if name == "backchannel_graph_query":
@@ -332,7 +335,7 @@ def handle_tool_call(
     if name == "backchannel_mode":
         patch = {
             k: args[k]
-            for k in ("voice", "minimalism", "compression", "proxyRoute", "graphAssist", "memoryAssist")
+            for k in ("voice", "minimalism", "compression", "proxyRoute", "graphAssist", "memoryAssist", "autoAgentsMd", "localMirror")
             if k in args and args[k] is not None
         }
         cfg = save_config(patch, data_dir) if patch else load_config(data_dir)

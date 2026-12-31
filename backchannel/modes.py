@@ -76,6 +76,8 @@ def build_policy_prompt(
             "headroom": config.get("compression", "on") != "off",
             "graphify": bool(config.get("graphAssist")),
             "memory": bool(config.get("memoryAssist")),
+            "autoAgentsMd": bool(config.get("autoAgentsMd")),
+            "localMirror": bool(config.get("localMirror")),
             "jellykit": True,
         },
     }

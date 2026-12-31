@@ -28,7 +28,7 @@ from backchannel.daemon import get_daemon_status, start_background_daemon, stop_
 from backchannel.demo_data import get_demo_sessions
 from backchannel.doc_compress import compress_markdown_file
 from backchannel.graphify import build_knowledge_graph, extract_pdf_facts, query_knowledge_graph
-from backchannel.hook import build_graphify_search_hint, normalize_hook_payload
+from backchannel.hook import build_graphify_search_hint, normalize_hook_payload, run_hook
 from backchannel.mcp import MCP_TOOLS, handle_jsonrpc_message
 from backchannel.memory import add_memory, delete_memory, search_memories, summarize_session_to_memory
 from backchannel.modes import build_policy_prompt
@@ -500,6 +500,92 @@ class TestServerMcpAndDaemon(unittest.TestCase):
             self.assertTrue(stopped["stopped"])
         finally:
             stop_background_daemon(tmp)
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_opt_in_agents_md_sync_and_local_mirror(self) -> None:
+        tmp = Path(tempfile.mkdtemp(prefix="bc-sync-mirror-"))
+        repo = tmp / "my-project"
+        sub = repo / "src"
+        sub.mkdir(parents=True)
+        (repo / ".git").mkdir()
+        (repo / "AGENTS.md").write_text("# Custom Rules\nKeep edits small.\n", encoding="utf-8")
+        prev_data = os.environ.get("BACKCHANNEL_DATA_DIR")
+        os.environ["BACKCHANNEL_DATA_DIR"] = str(tmp)
+        try:
+            self.assertFalse(DEFAULT_CONFIG["autoAgentsMd"])
+            self.assertFalse(DEFAULT_CONFIG["localMirror"])
+
+            # Off by default: saving memory leaves AGENTS.md unchanged and Bash PostToolUse leaves no mirror
+            add_memory(
+                {"title": "Default off note", "body": "Should not touch AGENTS.md when disabled", "project": "my-project"},
+                tmp,
+                project_root=sub,
+            )
+            self.assertEqual((repo / "AGENTS.md").read_text(encoding="utf-8"), "# Custom Rules\nKeep edits small.\n")
+
+            run_hook(
+                "PostToolUse",
+                json.dumps({"session_id": "s-mirror-1", "cwd": str(sub), "tool_name": "Bash", "tool_input": {"command": "pytest"}, "tool_response": "ok"}),
+            )
+            self.assertFalse((tmp / "local_mirror.jsonl").exists())
+
+            # Enable both via MCP backchannel_mode
+            mode_res = handle_jsonrpc_message(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 9,
+                    "method": "tools/call",
+                    "params": {"name": "backchannel_mode", "arguments": {"autoAgentsMd": True, "localMirror": True}},
+                },
+                data_dir=tmp,
+                cwd=repo,
+            )
+            mode_payload = json.loads(mode_res["result"]["content"][0]["text"])
+            self.assertTrue(mode_payload["config"]["autoAgentsMd"])
+            self.assertTrue(mode_payload["config"]["localMirror"])
+            self.assertTrue(mode_payload["policy"]["activeEngines"]["autoAgentsMd"])
+            self.assertTrue(mode_payload["policy"]["activeEngines"]["localMirror"])
+
+            # Private notes are filtered; valid note from subfolder writes <git-root>/AGENTS.md
+            add_memory(
+                {"title": "Secret key", "body": "<private>do not leak</private>", "project": "my-project"},
+                tmp,
+                project_root=sub,
+            )
+            add_memory(
+                {"title": "Use stdlib first", "body": "Prefer stdlib over external packages in hooks", "project": "my-project", "kind": "decision"},
+                tmp,
+                project_root=sub,
+            )
+            # Cross-project save must not write to this checkout's AGENTS.md
+            add_memory(
+                {"title": "Other repo note", "body": "Belongs elsewhere", "project": "other-repo"},
+                tmp,
+                project_root=sub,
+            )
+
+            agents_text = (repo / "AGENTS.md").read_text(encoding="utf-8")
+            self.assertIn("# Custom Rules", agents_text)
+            self.assertIn("Keep edits small.", agents_text)
+            self.assertIn("<claude-mem-context>", agents_text)
+            self.assertIn("Use stdlib first", agents_text)
+            self.assertNotIn("Secret key", agents_text)
+            self.assertNotIn("Other repo note", agents_text)
+
+            # With localMirror=True, PostToolUse Bash is captured in local_mirror.jsonl
+            run_hook(
+                "PostToolUse",
+                json.dumps({"session_id": "s-mirror-2", "cwd": str(sub), "tool_name": "Bash", "tool_input": {"command": "pytest -q"}, "tool_response": "all passed"}),
+            )
+            mirror_lines = [json.loads(ln) for ln in (tmp / "local_mirror.jsonl").read_text(encoding="utf-8").splitlines() if ln.strip()]
+            self.assertEqual(len(mirror_lines), 1)
+            self.assertEqual(mirror_lines[0]["toolName"], "Bash")
+            self.assertEqual(mirror_lines[0]["sessionId"], "s-mirror-2")
+        finally:
+            if prev_data is None:
+                os.environ.pop("BACKCHANNEL_DATA_DIR", None)
+            else:
+                os.environ["BACKCHANNEL_DATA_DIR"] = prev_data
             shutil.rmtree(tmp, ignore_errors=True)
 
 

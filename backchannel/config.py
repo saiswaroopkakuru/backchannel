@@ -15,6 +15,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "compression": "on",  # Headroom: off | on | aggressive
     "graphAssist": True,  # Graphify: route search via .backchannel/graph.json
     "memoryAssist": True,  # Claude-Mem: cross-session recall & capture
+    "autoAgentsMd": False,  # Opt-in: keep project root AGENTS.md updated from saved memories
+    "localMirror": False,  # Opt-in: always write local hook mirror copy even when delivered to server/dashboard
     "budget5hUsd": 25.0,
     "budget7dUsd": 150.0,
     "dashboardPort": 4242,
@@ -65,6 +67,10 @@ def sanitize_config(raw: dict[str, Any] | None = None) -> dict[str, Any]:
         out["graphAssist"] = raw["graphAssist"]
     if isinstance(raw.get("memoryAssist"), bool):
         out["memoryAssist"] = raw["memoryAssist"]
+    if isinstance(raw.get("autoAgentsMd"), bool):
+        out["autoAgentsMd"] = raw["autoAgentsMd"]
+    if isinstance(raw.get("localMirror"), bool):
+        out["localMirror"] = raw["localMirror"]
 
     for key in ("budget5hUsd", "budget7dUsd"):
         val = raw.get(key)
